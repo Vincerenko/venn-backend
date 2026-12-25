@@ -44,6 +44,8 @@ FileRunner -> JsonLinesProcessor -> LoadProcessingService -> LoadRepository -> d
  (files)       (JSON lines)          (one transaction)  \-> LoadValidator, VelocityLimits
 ```
 
+Each limit is one rule in the list in `VelocityLimits`, so a new limit is a new rule and not another branch. A limit over a new period also needs its total in `Usage`.
+
 `LoadProcessingService` knows nothing about files, so an HTTP endpoint or a queue consumer could call it unchanged.
 
 **Why these choices**

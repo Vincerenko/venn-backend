@@ -4,6 +4,7 @@ import org.example.venn.model.LoadRequest;
 import org.example.venn.model.LoadResponse;
 import org.example.venn.service.InvalidLoadException;
 import org.example.venn.service.LoadProcessingService;
+import org.example.venn.util.UnicodeText;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -13,6 +14,8 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Writer;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Optional;
 
 @Component
@@ -36,79 +39,66 @@ public class JsonLinesProcessor {
      * any other failure, such as a lost database connection, stops processing.
      */
     public ProcessingSummary process(BufferedReader reader, Writer writer) throws IOException {
+        Map<LineOutcome, Long> counts = new EnumMap<>(LineOutcome.class);
         long lineNumber = 0;
-        long accepted = 0;
-        long declined = 0;
-        long duplicates = 0;
-        long invalid = 0;
         String line;
         while ((line = reader.readLine()) != null) {
             lineNumber++;
-            if (lineNumber == 1 && line.startsWith(BYTE_ORDER_MARK)) {
-                line = line.substring(1);
-            }
-            if (line.length() > MAX_LINE_LENGTH) {
-                invalid++;
-                log.warn("Skipping line {}: longer than {} characters", lineNumber, MAX_LINE_LENGTH);
-                continue;
-            }
-            if (line.isBlank()) {
-                continue;
-            }
-            if (hasUnpairedSurrogate(line)) {
-                invalid++;
-                log.warn("Skipping line {}: not valid UTF-8", lineNumber);
-                continue;
-            }
-            Optional<LoadResponse> response;
-            try {
-                LoadRequest request = json.readValue(line, LoadRequest.class);
-                response = service.process(request);
-            } catch (JacksonException e) {
-                invalid++;
-                // The parser's message can quote the input, which may hold sensitive data.
-                log.warn("Skipping line {}: not a valid load JSON, see column {}", lineNumber,
-                        e.getLocation() == null ? "unknown" : e.getLocation().getColumnNr());
-                continue;
-            } catch (InvalidLoadException e) {
-                invalid++;
-                log.warn("Skipping line {}: {}", lineNumber, e.getMessage());
-                continue;
-            } catch (RuntimeException e) {
-                throw new IllegalStateException("Failed to process input line " + lineNumber, e);
-            }
-            if (response.isEmpty()) {
-                duplicates++;
-                continue;
-            }
-            LoadResponse result = response.get();
-            writer.write(json.writeValueAsString(result));
-            writer.write('\n');
-            writer.flush();
-            if (result.accepted()) {
-                accepted++;
-            } else {
-                declined++;
-            }
+            String content = lineNumber == 1 ? withoutByteOrderMark(line) : line;
+            counts.merge(processLine(content, lineNumber, writer), 1L, Long::sum);
         }
-        ProcessingSummary summary = new ProcessingSummary(accepted, declined, duplicates, invalid);
+        ProcessingSummary summary = ProcessingSummary.of(counts);
         log.info("Processing complete: accepted={}, declined={}, duplicates={}, invalid={}",
-                accepted, declined, duplicates, invalid);
+                summary.accepted(), summary.declined(), summary.duplicates(), summary.invalid());
         return summary;
     }
 
-    private static boolean hasUnpairedSurrogate(String line) {
-        for (int i = 0; i < line.length(); i++) {
-            char current = line.charAt(i);
-            if (Character.isHighSurrogate(current)) {
-                if (i + 1 >= line.length() || !Character.isLowSurrogate(line.charAt(i + 1))) {
-                    return true;
-                }
-                i++;
-            } else if (Character.isLowSurrogate(current)) {
-                return true;
+    private LineOutcome processLine(String line, long lineNumber, Writer writer) throws IOException {
+        try {
+            requireAllowedLength(line);
+            if (line.isBlank()) {
+                return LineOutcome.BLANK;
             }
+            Optional<LoadResponse> response = service.process(parse(line));
+            if (response.isEmpty()) {
+                return LineOutcome.DUPLICATE;
+            }
+            write(response.get(), writer);
+            return response.get().accepted() ? LineOutcome.ACCEPTED : LineOutcome.DECLINED;
+        } catch (InvalidLoadException e) {
+            log.warn("Skipping line {}: {}", lineNumber, e.getMessage());
+            return LineOutcome.INVALID;
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("Failed to process input line " + lineNumber, e);
         }
-        return false;
+    }
+
+    private LoadRequest parse(String line) {
+        if (UnicodeText.hasUnpairedSurrogate(line)) {
+            throw new InvalidLoadException("not valid UTF-8");
+        }
+        try {
+            return json.readValue(line, LoadRequest.class);
+        } catch (JacksonException e) {
+            // The parser's message can quote the input, which may hold sensitive data.
+            Object column = e.getLocation() == null ? "unknown" : e.getLocation().getColumnNr();
+            throw new InvalidLoadException("not a valid load JSON, see column " + column, e);
+        }
+    }
+
+    private void write(LoadResponse response, Writer writer) throws IOException {
+        writer.write(json.writeValueAsString(response));
+        writer.write('\n');
+        writer.flush();
+    }
+
+    private static void requireAllowedLength(String line) {
+        if (line.length() > MAX_LINE_LENGTH) {
+            throw new InvalidLoadException("longer than " + MAX_LINE_LENGTH + " characters");
+        }
+    }
+
+    private static String withoutByteOrderMark(String line) {
+        return line.startsWith(BYTE_ORDER_MARK) ? line.substring(1) : line;
     }
 }

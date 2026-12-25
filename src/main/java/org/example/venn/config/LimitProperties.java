@@ -1,5 +1,6 @@
 package org.example.venn.config;
 
+import org.example.venn.util.Money;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.math.BigDecimal;
@@ -29,7 +30,7 @@ public record LimitProperties(BigDecimal dailyAmount, BigDecimal weeklyAmount, i
             throw new IllegalArgumentException("app.limits." + name + " must be positive");
         }
         try {
-            return amount.movePointRight(2).longValueExact();
+            return Money.toCents(amount);
         } catch (ArithmeticException e) {
             throw new IllegalArgumentException(
                     "app.limits." + name + " must be a valid amount in whole cents", e);

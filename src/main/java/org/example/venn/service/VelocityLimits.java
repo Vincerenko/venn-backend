@@ -1,18 +1,36 @@
 package org.example.venn.service;
 
+import org.example.venn.config.LimitProperties;
+import org.example.venn.model.DeclineReason;
 import org.example.venn.model.Usage;
 import org.springframework.stereotype.Component;
 
+import java.util.Optional;
+
 @Component
 public class VelocityLimits {
-    private static final long DAILY_CENTS = 500_000;
-    private static final long WEEKLY_CENTS = 2_000_000;
-    private static final long DAILY_COUNT = 3;
+    private final long dailyCents;
+    private final long weeklyCents;
+    private final int dailyCount;
 
-    public boolean allows(long amountCents, Usage usage) {
-        return amountCents > 0
-                && amountCents <= DAILY_CENTS - usage.dailyCents()
-                && amountCents <= WEEKLY_CENTS - usage.weeklyCents()
-                && usage.dailyCount() < DAILY_COUNT;
+    public VelocityLimits(LimitProperties properties) {
+        this.dailyCents = properties.dailyAmountCents();
+        this.weeklyCents = properties.weeklyAmountCents();
+        this.dailyCount = properties.dailyCount();
+    }
+
+    /** Returns the first limit the load would break, or empty if the load is allowed. */
+    public Optional<DeclineReason> check(long amountCents, Usage usage) {
+        if (usage.dailyCount() >= dailyCount) {
+            return Optional.of(DeclineReason.DAILY_COUNT_EXCEEDED);
+        }
+        // Subtract instead of adding so that a huge amount cannot overflow.
+        if (amountCents > dailyCents - usage.dailyCents()) {
+            return Optional.of(DeclineReason.DAILY_AMOUNT_EXCEEDED);
+        }
+        if (amountCents > weeklyCents - usage.weeklyCents()) {
+            return Optional.of(DeclineReason.WEEKLY_AMOUNT_EXCEEDED);
+        }
+        return Optional.empty();
     }
 }

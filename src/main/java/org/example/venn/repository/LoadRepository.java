@@ -1,12 +1,13 @@
 package org.example.venn.repository;
 
+import org.example.venn.model.DeclineReason;
 import org.example.venn.model.Usage;
 import org.example.venn.model.ValidatedLoad;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.time.ZoneOffset;
-import java.util.Objects;
+import java.util.Optional;
 
 @Repository
 public class LoadRepository {
@@ -29,27 +30,26 @@ public class LoadRepository {
         return count != null && count > 0;
     }
 
+    /** Sums accepted loads only. The load's day always falls within its week. */
     public Usage usage(ValidatedLoad load) {
-        Usage day = jdbc.queryForObject("""
-                SELECT COALESCE(SUM(amount_cents), 0) AS total, COUNT(*) AS quantity
+        return jdbc.queryForObject("""
+                SELECT COALESCE(SUM(CASE WHEN load_day = ? THEN amount_cents ELSE 0 END), 0) AS daily_cents,
+                       COALESCE(SUM(CASE WHEN load_day = ? THEN 1 ELSE 0 END), 0) AS daily_count,
+                       COALESCE(SUM(amount_cents), 0) AS weekly_cents
                 FROM load_attempt
-                WHERE customer_id = ? AND load_day = ? AND accepted = TRUE
-                """, (rs, row) -> new Usage(rs.getLong("total"), rs.getLong("quantity"), 0),
-                load.customerId(), load.day());
-        Long week = jdbc.queryForObject("""
-                SELECT COALESCE(SUM(amount_cents), 0) FROM load_attempt
                 WHERE customer_id = ? AND week_start = ? AND accepted = TRUE
-                """, Long.class, load.customerId(), load.weekStart());
-        return new Usage(Objects.requireNonNull(day).dailyCents(), day.dailyCount(),
-                Objects.requireNonNull(week));
+                """, (rs, row) -> new Usage(rs.getLong("daily_cents"), rs.getLong("daily_count"),
+                        rs.getLong("weekly_cents")),
+                load.day(), load.day(), load.customerId(), load.weekStart());
     }
 
-    public void save(ValidatedLoad load, boolean accepted) {
+    public void save(ValidatedLoad load, Optional<DeclineReason> declineReason) {
         jdbc.update("""
-                INSERT INTO load_attempt
-                    (customer_id, load_id, amount_cents, attempted_at, load_day, week_start, accepted)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO load_attempt (customer_id, load_id, amount_cents, attempted_at,
+                                          load_day, week_start, accepted, decline_reason)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """, load.customerId(), load.id(), load.amountCents(),
-                load.time().atOffset(ZoneOffset.UTC), load.day(), load.weekStart(), accepted);
+                load.time().atOffset(ZoneOffset.UTC), load.day(), load.weekStart(),
+                declineReason.isEmpty(), declineReason.map(Enum::name).orElse(null));
     }
 }

@@ -1,78 +1,97 @@
-# Venn Backend
+# Velocity limits
 
-A Java 21 and Spring Boot application that processes JSON Lines, checks load limits, and stores decisions in PostgreSQL using Spring JDBC.
+A Spring Boot application that reads load attempts from a file, accepts or declines each one against the customer's velocity limits, and writes one JSON response per line.
 
-## Start PostgreSQL
+## Quick start
 
-Install and start Docker Desktop or Docker Engine with Compose. From the project root, run
+Only Java 21 is needed. The database runs in memory.
 
-~~~bash
-docker compose -f docker/docker-compose.yml up -d --build --wait
-~~~
+```bash
+./gradlew bootRun --args='--app.output=actual-output.txt'
+```
 
-By default, the application connects to PostgreSQL at localhost:5432 using the database venn, user venn, and password venn_local. These settings are intended for local development.
+This processes `data/input.txt`. Compare the result with the expected output (the provided file has Windows line endings):
 
-You can override the settings with the VENN_DB_PORT, VENN_DB_NAME, VENN_DB_USER, and VENN_DB_PASSWORD environment variables. When running Java from IntelliJ, set the same values in the run configuration. The values must match those used when the database was first created.
+```bash
+diff --strip-trailing-cr data/expected-output.txt actual-output.txt && echo OK
+```
 
-To view the container status and logs or stop it, run
+To run it as a JAR with your own files:
 
-~~~bash
-docker compose -f docker/docker-compose.yml ps
-docker compose -f docker/docker-compose.yml logs postgres
-docker compose -f docker/docker-compose.yml down
-~~~
-
-Data is stored in the named volume postgres-data and persists after down.
-
-## Run the application
-
-Java 21 is required. After starting PostgreSQL, run
-
-~~~bash
-./gradlew bootRun --args='--app.input=data/input.txt --app.output=actual-output.txt'
-~~~
-
-To build and run the JAR, use
-
-~~~bash
+```bash
 ./gradlew bootJar
-java -jar build/libs/venn-backend-1.0.0.jar \
-  --app.input=data/input.txt --app.output=actual-output.txt
-~~~
+java -jar build/libs/venn-backend-1.0.0.jar --app.input=input.txt --app.output=output.txt
+```
 
-In IntelliJ, open build.gradle as a Gradle project, refresh the Gradle dependencies, and run VennApplication. Set the working directory to the project root.
+Without `--app.output`, responses go to standard output. Logs always go to standard error.
 
-By default, the input is data/input.txt and the output goes to standard output. The value --app.output=- also selects standard output. Application logs go to stderr.
+## Rules
 
-History persists in PostgreSQL between runs. When the same file is processed again, previously seen operations are skipped. Use a separate empty database for a full replay.
+| Limit | Default | Property |
+|---|---|---|
+| Amount per day | $5,000 | `app.limits.daily-amount` |
+| Amount per week | $20,000 | `app.limits.weekly-amount` |
+| Loads per day | 3 | `app.limits.daily-count` |
+
+- Days are in UTC and weeks start on Monday.
+- Only accepted loads count toward the limits. The provided output confirms this for amounts. For the number of loads it is an assumption, because the task says loads "performed".
+- A load ID is unique per customer. A repeated ID gets no response, even if the first attempt was declined.
+
+## How it works
+
+```
+FileRunner -> JsonLinesProcessor -> LoadProcessingService -> LoadRepository -> database
+ (files)       (JSON lines)          (one transaction)  \-> LoadValidator, VelocityLimits
+```
+
+`LoadProcessingService` knows nothing about files, so an HTTP endpoint or a queue consumer could call it unchanged.
+
+**Why these choices**
+
+- **Money is stored as whole cents**, so there are no rounding errors.
+- **Each load is decided in one transaction that locks the customer's row.** Two simultaneous loads for one customer cannot both use the same remaining limit, and different customers do not wait for each other.
+- **Usage is calculated from stored loads**, not kept in separate counters that could drift. An index on customer and week keeps the query small.
+- **Flyway manages the schema**, and the same migration runs on H2 and PostgreSQL.
+
+## Troubleshooting
+
+Every decline is logged with the limit that caused it and the usage at that moment. The reason is also stored in `load_attempt.decline_reason`.
+
+```
+Load declined: customer_id=273, id=7528, reason=DAILY_AMOUNT_EXCEEDED, amount_cents=586258, daily_cents=0, daily_count=0, weekly_cents=0
+```
+
+| Situation | Behaviour |
+|---|---|
+| Malformed JSON or invalid field | The line is logged with its number and skipped. It gets no response. |
+| Database or output file failure | Processing stops with the line number where available and exit code 1. |
+| Missing input file, or input and output are the same file | The application fails before writing anything. |
+
+The last log line counts accepted, declined, duplicate and invalid loads.
+
+## Running with PostgreSQL
+
+The `postgres` profile keeps history between runs. It needs Docker, or your own server configured through `VENN_DB_HOST`, `VENN_DB_PORT`, `VENN_DB_NAME`, `VENN_DB_USER` and `VENN_DB_PASSWORD`.
+
+```bash
+docker compose up -d --wait
+./gradlew bootRun --args='--spring.profiles.active=postgres --app.output=actual-output.txt'
+```
+
+Loads seen in an earlier run are duplicates and get no new response. For that reason this profile adds to the output file instead of replacing it. To start again, run `docker compose down -v` and delete the output file.
 
 ## Tests
 
-With PostgreSQL running, execute
-
-~~~bash
+```bash
 ./gradlew test
-~~~
+```
 
-The tests use a separate schema named venn_test in the local database. The database user must be allowed to create schemas. The tests clear the attempts table only in this schema. Sample files are in data.
+- In the provided file every decline is caused by the daily amount. The weekly limit and the daily count are never reached, so they have their own tests.
+- Unit tests cover validation, limits, configuration and JSON handling.
+- The same behaviour tests, including concurrent loads, run on H2 and on PostgreSQL through Testcontainers. The PostgreSQL tests are skipped if Docker is not running.
+- End-to-end tests start the application with real files and compare the result with the provided output.
 
-## Processing rules
+## Known limitations
 
-- The daily amount cannot exceed $5,000 and the weekly amount cannot exceed $20,000.
-- At most three loads are accepted per day.
-- Only accepted loads count toward the limits.
-- Days are based on UTC and weeks start on Monday at 00:00 UTC.
-- The operation key consists of customer_id and id. A duplicate produces no output line, even if the first attempt was declined.
-- Lines are processed in their original order. Timestamps are assumed to be in ascending order.
-
-## Design
-
-FileRunner opens the files, and JsonLinesProcessor reads and writes lines. LoadValidator checks fields and calculates period boundaries. LoadProcessingService makes the decision in a transaction. LoadRepository stores the history in PostgreSQL. VelocityLimits contains the limit rules.
-
-Amounts are stored as integer cents. Input amounts must use the format $123.45 with two decimal places and a positive value that fits in a long after conversion to cents. Identifiers remain strings of up to 255 characters. Timestamps are parsed as ISO 8601 timestamps.
-
-A lock on one processing_lock row serializes the checks and saves in the shared database. The lock applies to all customers and limits throughput under high load.
-
-An invalid line stops processing with its line number in the error message. Previously written responses remain in the output file. Blank lines are skipped. Amount and time are validated for new attempts. For duplicates with valid identifiers, the remaining fields are not validated after JSON parsing.
-
-The schema is initialized at startup using schema.sql. Use migrations for future changes to the structure of an existing database.
+- If the process is killed after a decision is saved but before its response is written, that response is missing from the output. The decision is still in `load_attempt`. A service would solve this with a transactional outbox.
+- Input is expected in chronological order, as the task states. Late loads are checked against their own day and week.

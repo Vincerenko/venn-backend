@@ -7,10 +7,10 @@ A Spring Boot application that reads load attempts from a file, accepts or decli
 Only Java 21 is needed. The database runs in memory.
 
 ```bash
-./gradlew bootRun --args='--app.output=actual-output.txt'
+./gradlew bootRun --args='--app.input=test-data/input/00-provided.txt --app.output=actual-output.txt'
 ```
 
-This processes the file provided with the task, `test-data/input/00-provided.txt`. Compare the result with the expected output (the provided file has Windows line endings):
+This processes the file provided with the task. Compare the result with the expected output (the provided file has Windows line endings):
 
 ```bash
 diff --strip-trailing-cr test-data/expected-output/00-provided.txt actual-output.txt && echo OK
@@ -23,7 +23,7 @@ To run it as a JAR with your own files:
 java -jar build/libs/venn-backend-1.0.0.jar --app.input=input.txt --app.output=output.txt
 ```
 
-Without `--app.output`, responses go to standard output. Logs always go to standard error.
+`--app.input` is required. Without `--app.output`, responses go to standard output. Logs always go to standard error.
 
 ## Rules
 
@@ -76,7 +76,7 @@ Load declined: customer_id=273, id=7528, reason=DAILY_AMOUNT_EXCEEDED, amount_ce
 |---|---|
 | Malformed JSON, invalid UTF-8 or invalid field | The line is logged with its number and skipped. It gets no response. |
 | Database or output file failure | Processing stops with the line number where available and exit code 1. |
-| Missing input file, or input and output are the same file | The application fails before writing anything. |
+| Missing input file, or input and output are the same file | The application fails before writing anything and names the wrong property. |
 
 The last log line counts accepted, declined, duplicate and invalid loads.
 
@@ -96,7 +96,7 @@ The `postgres` profile keeps history between runs. It needs Docker, or your own 
 
 ```bash
 docker compose up -d --wait
-./gradlew bootRun --args='--spring.profiles.active=postgres --app.output=actual-output.txt'
+./gradlew bootRun --args='--spring.profiles.active=postgres --app.input=test-data/input/00-provided.txt --app.output=actual-output.txt'
 ```
 
 Loads seen in an earlier run are duplicates and get no new response. For that reason this profile adds to the output file instead of replacing it. To start again, run `docker compose down -v` and delete the output file.
@@ -114,8 +114,17 @@ Loads seen in an earlier run are duplicates and get no new response. For that re
 - Random loads are compared with a simple in-memory model, which also reaches the limits that the provided file does not.
 - End-to-end tests start the application with real files and compare the result with the provided output.
 
+## Running as a service
+
+The task asks for a file, so there is no HTTP endpoint. `POST /loads` could call the same `LoadProcessingService`, which is already safe for simultaneous requests. These points would change:
+
+- **A repeated load ID returns the stored decision**, not an empty response. A client that lost the first response must be able to find out whether the load was accepted. The decision is already in `load_attempt`. If the amount or time differs from the first attempt, the answer is `409`.
+- **Errors need status codes:** `400` for invalid input and `503` when the database is unavailable, so the client knows whether to retry.
+- **Simultaneous loads for one customer are decided in the order they get the lock**, not in the order of their `time`.
+- **Callers must be authenticated** and allowed to load funds for that customer.
+
 ## Known limitations
 
-- If the process is killed after a decision is saved but before its response is written, that response is missing from the output. The decision is still in `load_attempt`. A service would solve this with a transactional outbox.
+- If the process is killed after a decision is saved but before its response is written, that response is missing from the output. The decision is still in `load_attempt`. In a service, the client would repeat the request and get the stored decision.
 - Stored timestamps are truncated to microseconds so database rounding cannot move a load into the next day.
 - Appending to an output file without a final newline inserts a line separator before new responses.

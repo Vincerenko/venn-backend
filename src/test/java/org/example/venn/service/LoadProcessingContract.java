@@ -7,6 +7,8 @@ import org.example.venn.repository.LoadRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -126,15 +128,19 @@ abstract class LoadProcessingContract {
     @Test
     void invalidLoadLeavesNoTraceAndItsIdCanBeUsedAgain() {
         assertThatThrownBy(() -> process("1", "c", "$1.001", MONDAY))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(InvalidLoadException.class);
         assertThat(attempts()).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM customer", Long.class)).isZero();
         assertThat(accepted("1", "c", "$1.00", MONDAY)).isTrue();
     }
 
-    @Test
+    @ParameterizedTest(name = "existing customer: {0}")
+    @ValueSource(booleans = {true, false})
     @Timeout(30)
-    void concurrentLoadsCannotExceedTheLimits() throws Exception {
+    void concurrentLoadsCannotExceedTheLimits(boolean existingCustomer) throws Exception {
+        if (existingCustomer) {
+            process("earlier", "c", "$1.00", "2026-01-01T12:00:00Z");
+        }
         List<Optional<LoadResponse>> responses = inParallel(IntStream.range(0, 12)
                 .<Callable<Optional<LoadResponse>>>mapToObj(
                         i -> () -> process("load" + i, "c", "$2000.00", MONDAY))

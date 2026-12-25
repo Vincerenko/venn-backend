@@ -9,16 +9,20 @@ import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.TemporalAdjusters;
 import java.util.regex.Pattern;
 
 @Component
 public class LoadValidator {
     private static final Pattern MONEY = Pattern.compile("\\$[0-9]+\\.[0-9]{2}");
+    // Far outside real data, but well within what the database can store.
+    private static final Instant MIN_TIME = Instant.parse("1900-01-01T00:00:00Z");
+    private static final Instant MAX_TIME = Instant.parse("3000-01-01T00:00:00Z");
 
     public void validateIdentity(LoadRequest request) {
         if (request == null) {
-            throw new IllegalArgumentException("Expected a JSON object");
+            throw new InvalidLoadException("Expected a JSON object");
         }
         requireId(request.id(), "id");
         requireId(request.customerId(), "customer_id");
@@ -27,7 +31,7 @@ public class LoadValidator {
     public ValidatedLoad validate(LoadRequest request) {
         validateIdentity(request);
         if (request.loadAmount() == null || !MONEY.matcher(request.loadAmount()).matches()) {
-            throw new IllegalArgumentException("load_amount must have the form $123.45");
+            throw new InvalidLoadException("load_amount must have the form $123.45");
         }
 
         long cents;
@@ -35,17 +39,23 @@ public class LoadValidator {
             cents = new BigDecimal(request.loadAmount().substring(1))
                     .movePointRight(2).longValueExact();
         } catch (ArithmeticException e) {
-            throw new IllegalArgumentException("load_amount is too large", e);
+            throw new InvalidLoadException("load_amount is too large", e);
         }
         if (cents <= 0) {
-            throw new IllegalArgumentException("load_amount must be positive");
+            throw new InvalidLoadException("load_amount must be positive");
         }
 
+        if (request.time() == null) {
+            throw new InvalidLoadException("time is required");
+        }
         Instant time;
         try {
             time = Instant.parse(request.time());
-        } catch (RuntimeException e) {
-            throw new IllegalArgumentException("time must be an ISO 8601 timestamp", e);
+        } catch (DateTimeParseException e) {
+            throw new InvalidLoadException("time must be an ISO 8601 timestamp", e);
+        }
+        if (time.isBefore(MIN_TIME) || !time.isBefore(MAX_TIME)) {
+            throw new InvalidLoadException("time is out of range");
         }
         LocalDate day = time.atZone(ZoneOffset.UTC).toLocalDate();
         LocalDate weekStart = day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
@@ -54,7 +64,11 @@ public class LoadValidator {
 
     private void requireId(String value, String field) {
         if (value == null || value.isBlank() || value.length() > 255) {
-            throw new IllegalArgumentException(field + " must contain 1 to 255 characters");
+            throw new InvalidLoadException(field + " must contain 1 to 255 characters");
+        }
+        // PostgreSQL cannot store NUL, and line breaks would corrupt the logs.
+        if (value.chars().anyMatch(Character::isISOControl)) {
+            throw new InvalidLoadException(field + " must not contain control characters");
         }
     }
 }

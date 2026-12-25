@@ -2,10 +2,12 @@ package org.example.venn.io;
 
 import org.example.venn.model.LoadRequest;
 import org.example.venn.model.LoadResponse;
+import org.example.venn.service.InvalidLoadException;
 import org.example.venn.service.LoadProcessingService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.BufferedReader;
@@ -24,11 +26,16 @@ public class JsonLinesProcessor {
         this.service = service;
     }
 
-    public void process(BufferedReader reader, Writer writer) throws IOException {
+    /**
+     * Writes one response per decided load. Malformed lines are logged and skipped;
+     * any other failure, such as a lost database connection, stops processing.
+     */
+    public ProcessingSummary process(BufferedReader reader, Writer writer) throws IOException {
         long lineNumber = 0;
         long accepted = 0;
         long declined = 0;
         long duplicates = 0;
+        long invalid = 0;
         String line;
         while ((line = reader.readLine()) != null) {
             lineNumber++;
@@ -39,6 +46,14 @@ public class JsonLinesProcessor {
             try {
                 LoadRequest request = json.readValue(line, LoadRequest.class);
                 response = service.process(request);
+            } catch (JacksonException e) {
+                invalid++;
+                log.warn("Skipping line {}: not a valid load JSON: {}", lineNumber, e.getOriginalMessage());
+                continue;
+            } catch (InvalidLoadException e) {
+                invalid++;
+                log.warn("Skipping line {}: {}", lineNumber, e.getMessage());
+                continue;
             } catch (RuntimeException e) {
                 throw new IllegalStateException("Failed to process input line " + lineNumber, e);
             }
@@ -56,7 +71,9 @@ public class JsonLinesProcessor {
                 declined++;
             }
         }
-        log.info("Processing complete: accepted={}, declined={}, duplicates={}",
-                accepted, declined, duplicates);
+        ProcessingSummary summary = new ProcessingSummary(accepted, declined, duplicates, invalid);
+        log.info("Processing complete: accepted={}, declined={}, duplicates={}, invalid={}",
+                accepted, declined, duplicates, invalid);
+        return summary;
     }
 }

@@ -1,0 +1,14 @@
+{"id":"d5-0","customer_id":"ec46-a","accepted":true}
+{"id":"d5-1","customer_id":"ec46-a","accepted":true}
+{"id":"d5-2","customer_id":"ec46-a","accepted":true}
+{"id":"d6-0","customer_id":"ec46-a","accepted":true}
+{"id":"d6-1","customer_id":"ec46-a","accepted":true}
+{"id":"d6-2","customer_id":"ec46-a","accepted":true}
+{"id":"d7-0","customer_id":"ec46-a","accepted":true}
+{"id":"d7-1","customer_id":"ec46-a","accepted":true}
+{"id":"d7-2","customer_id":"ec46-a","accepted":true}
+{"id":"d8-0","customer_id":"ec46-a","accepted":true}
+{"id":"d8-1","customer_id":"ec46-a","accepted":true}
+{"id":"d8-2","customer_id":"ec46-a","accepted":true}
+{"id":"over","customer_id":"ec46-a","accepted":false}
+{"id":"next","customer_id":"ec46-a","accepted":true}

@@ -34,6 +34,8 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // Tests read these files, so a changed or added case must rerun them.
+    inputs.dir('data').withPathSensitivity(PathSensitivity.RELATIVE)
     testLogging {
         events 'failed', 'skipped'
         exceptionFormat = 'full'

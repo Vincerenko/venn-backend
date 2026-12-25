@@ -73,6 +73,22 @@ class JsonLinesProcessorTest {
     }
 
     @Test
+    void skipsOverlongLineWithoutParsingIt() throws IOException {
+        String huge = VALID.replace("$1.00", "$" + "9".repeat(3_000_000) + ".00");
+
+        assertThat(process(huge + "\n" + VALID)).isEqualTo(new ProcessingSummary(1, 0, 0, 1));
+        verify(service, times(1)).process(any());
+    }
+
+    @Test
+    void acceptsLineOfExactlyTheMaximumLength() throws IOException {
+        String longest = VALID + " ".repeat(16_384 - VALID.length());
+
+        assertThat(process(longest)).isEqualTo(new ProcessingSummary(1, 0, 0, 0));
+        assertThat(process(longest + " ")).isEqualTo(new ProcessingSummary(0, 0, 0, 1));
+    }
+
+    @Test
     void skipsInvalidLoadAndContinues() throws IOException {
         when(service.process(any())).thenThrow(new InvalidLoadException("time is required"))
                 .thenReturn(Optional.of(new LoadResponse("1", "c", true)));

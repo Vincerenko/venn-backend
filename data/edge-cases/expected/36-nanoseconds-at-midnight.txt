@@ -1,0 +1,3 @@
+{"id":"sun","customer_id":"ec36-a","accepted":true}
+{"id":"mon","customer_id":"ec36-a","accepted":true}
+{"id":"extra","customer_id":"ec36-a","accepted":false}

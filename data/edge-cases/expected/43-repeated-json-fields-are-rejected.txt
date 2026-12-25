@@ -1,0 +1,2 @@
+{"id":"valid","customer_id":"ec43-a","accepted":true}
+{"id":"over","customer_id":"ec43-a","accepted":false}

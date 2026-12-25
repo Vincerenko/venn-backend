@@ -1,0 +1,1 @@
+{"id":"ec19-valid","customer_id":"ec19-a","accepted":true}

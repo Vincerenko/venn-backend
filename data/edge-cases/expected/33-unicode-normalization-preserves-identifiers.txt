@@ -1,0 +1,4 @@
+{"id":"é","customer_id":"ec33-a","accepted":true}
+{"id":"é","customer_id":"ec33-a","accepted":true}
+{"id":"É","customer_id":"ec33-a","accepted":true}
+{"id":"é ","customer_id":"ec33-a","accepted":false}

@@ -8,6 +8,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 
 @Repository
 public class LoadRepository {
@@ -54,7 +55,7 @@ public class LoadRepository {
                                           load_day, week_start, accepted, decline_reason)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """, load.customerId(), load.id(), load.amountCents(),
-                load.time().atOffset(ZoneOffset.UTC), load.day(), load.weekStart(),
+                load.time().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC), load.day(), load.weekStart(),
                 declineReason == null, declineReason == null ? null : declineReason.name());
     }
 }

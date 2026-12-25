@@ -1,0 +1,3 @@
+{"id":"one","customer_id":"ec40-a","accepted":true}
+{"id":"two","customer_id":"ec40-a","accepted":true}
+{"id":"three","customer_id":"ec40-a","accepted":false}

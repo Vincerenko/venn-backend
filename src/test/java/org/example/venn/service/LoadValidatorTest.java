@@ -56,10 +56,17 @@ class LoadValidatorTest {
 
     @ParameterizedTest
     @NullSource
-    @ValueSource(strings = {"", "  ", "a\nb", "a\u0000b"})
+    @ValueSource(strings = {"", "  ", "a\nb", "a\u0000b", "\uD800", "a\uDC00b"})
     void rejectsInvalidIdentifiers(String value) {
         assertInvalid(value, "c", "$1.00", TIME, "id");
         assertInvalid("1", value, "$1.00", TIME, "customer_id");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"платёж", "\uD83D\uDE00", "'; DROP TABLE x; --", " 1 "})
+    void keepsUnusualButValidIdentifiersUnchanged(String value) {
+        assertThat(validate(value, value, "$1.00", TIME))
+                .extracting(ValidatedLoad::id, ValidatedLoad::customerId).containsExactly(value, value);
     }
 
     @Test

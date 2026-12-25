@@ -1,0 +1,14 @@
+{"id":"d5-0","customer_id":"ec46-a","load_amount":"$1666.66","time":"2026-01-05T12:00:00Z"}
+{"id":"d5-1","customer_id":"ec46-a","load_amount":"$1666.67","time":"2026-01-05T12:00:01Z"}
+{"id":"d5-2","customer_id":"ec46-a","load_amount":"$1666.67","time":"2026-01-05T12:00:02Z"}
+{"id":"d6-0","customer_id":"ec46-a","load_amount":"$1666.66","time":"2026-01-06T12:00:00Z"}
+{"id":"d6-1","customer_id":"ec46-a","load_amount":"$1666.67","time":"2026-01-06T12:00:01Z"}
+{"id":"d6-2","customer_id":"ec46-a","load_amount":"$1666.67","time":"2026-01-06T12:00:02Z"}
+{"id":"d7-0","customer_id":"ec46-a","load_amount":"$1666.66","time":"2026-01-07T12:00:00Z"}
+{"id":"d7-1","customer_id":"ec46-a","load_amount":"$1666.67","time":"2026-01-07T12:00:01Z"}
+{"id":"d7-2","customer_id":"ec46-a","load_amount":"$1666.67","time":"2026-01-07T12:00:02Z"}
+{"id":"d8-0","customer_id":"ec46-a","load_amount":"$1666.66","time":"2026-01-08T12:00:00Z"}
+{"id":"d8-1","customer_id":"ec46-a","load_amount":"$1666.67","time":"2026-01-08T12:00:01Z"}
+{"id":"d8-2","customer_id":"ec46-a","load_amount":"$1666.67","time":"2026-01-08T12:00:02Z"}
+{"id":"over","customer_id":"ec46-a","load_amount":"$0.01","time":"2026-01-09T00:00:00Z"}
+{"id":"next","customer_id":"ec46-a","load_amount":"$0.01","time":"2026-01-12T00:00:00Z"}

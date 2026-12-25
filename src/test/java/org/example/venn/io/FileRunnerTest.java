@@ -9,7 +9,9 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -73,6 +75,84 @@ class FileRunnerTest {
                 .contains("Skipping line 2")
                 .contains("customer_id=c, id=2, reason=DAILY_AMOUNT_EXCEEDED")
                 .contains("accepted=1, declined=1, duplicates=0, invalid=1");
+    }
+
+    @Test
+    void aByteOrderMarkDoesNotLoseTheFirstLoad() throws IOException {
+        Files.writeString(input, "\uFEFF" + FIRST + "\r\n" + SECOND);
+
+        run("--app.input=" + input, "--app.output=" + output);
+
+        assertThat(Files.readAllLines(output)).containsExactly(FIRST_RESPONSE, SECOND_RESPONSE);
+    }
+
+    @Test
+    void invalidUtf8AffectsOnlyItsOwnLine(CapturedOutput console) throws IOException {
+        byte[] broken = load("x", "$1.00").getBytes(StandardCharsets.UTF_8);
+        broken[broken.length / 2] = (byte) 0xFF;
+        // An invalid byte inside an otherwise valid ID must not be replaced silently.
+        byte[] brokenId = load("x", "$1.00").replace("\"x\"", "\"\u00FF\"")
+                .getBytes(StandardCharsets.ISO_8859_1);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        for (byte[] line : List.of(FIRST.getBytes(StandardCharsets.UTF_8), broken, brokenId,
+                SECOND.getBytes(StandardCharsets.UTF_8))) {
+            bytes.write(line);
+            bytes.write('\n');
+        }
+        Files.write(input, bytes.toByteArray());
+
+        run("--app.input=" + input, "--app.output=" + output);
+
+        assertThat(Files.readAllLines(output)).containsExactly(FIRST_RESPONSE, SECOND_RESPONSE);
+        assertThat(console.getErr()).contains("Skipping line 2: not valid UTF-8",
+                "Skipping line 3: not valid UTF-8");
+    }
+
+    @Test
+    void preservesValidUnicodeWhileSkippingMalformedBytes() throws IOException {
+        String replacement = load("a\uFFFDb", "$1.00");
+        String supplementary = load("\uD83D\uDFFF", "$1.00");
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        bytes.write((replacement + "\n").getBytes(StandardCharsets.UTF_8));
+        bytes.write("{\"id\":\"".getBytes(StandardCharsets.UTF_8));
+        bytes.write(0xFF);
+        bytes.write("\",\"customer_id\":\"c\",\"load_amount\":\"$1.00\","
+                .concat("\"time\":\"2026-01-05T12:00:00Z\"}\n").getBytes(StandardCharsets.UTF_8));
+        bytes.write(supplementary.getBytes(StandardCharsets.UTF_8));
+        Files.write(input, bytes.toByteArray());
+
+        run("--app.input=" + input, "--app.output=" + output);
+
+        assertThat(Files.readAllLines(output)).containsExactly(
+                "{\"id\":\"a\uFFFDb\",\"customer_id\":\"c\",\"accepted\":true}",
+                "{\"id\":\"\uD83D\uDFFF\",\"customer_id\":\"c\",\"accepted\":true}");
+    }
+
+    @Test
+    void appendingAddsAMissingLineEndingBeforeTheNextResponse() throws IOException {
+        String database = "--spring.datasource.url=jdbc:h2:file:" + directory.resolve("append-history")
+                + ";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE";
+        String[] args = {database, "--app.output-append=true",
+                "--app.input=" + input, "--app.output=" + output};
+        Files.write(input, List.of(FIRST));
+        run(args);
+        Files.writeString(output, FIRST_RESPONSE);
+        Files.write(input, List.of(SECOND));
+
+        run(args);
+
+        assertThat(Files.readAllLines(output)).containsExactly(FIRST_RESPONSE, SECOND_RESPONSE);
+    }
+
+    @Test
+    void rejectedInputIsNotCopiedToTheLogs(CapturedOutput console) throws IOException {
+        Files.write(input, List.of("SECRET1", "{\"id\":SECRET2}", load("1", "SECRET3"),
+                "{\"id\":\"1\",\"SECRET4\":1,\"SECRET4\":2}", load("SECRET5\\n", "$1.00"), FIRST));
+
+        run("--app.input=" + input, "--app.output=" + output);
+
+        assertThat(Files.readAllLines(output)).containsExactly(FIRST_RESPONSE);
+        assertThat(console.getErr()).contains("invalid=5").doesNotContain("SECRET");
     }
 
     @Test

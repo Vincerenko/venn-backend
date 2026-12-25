@@ -1,0 +1,4 @@
+{"id":"ec16-001","customer_id":"ec16-a","load_amount":"$2000.00","time":"2024-03-10T01:59:59-05:00"}
+{"id":"ec16-002","customer_id":"ec16-a","load_amount":"$3000.00","time":"2024-03-10T03:00:00-04:00"}
+{"id":"ec16-003","customer_id":"ec16-a","load_amount":"$0.01","time":"2024-03-10T03:00:01-04:00"}
+{"id":"ec16-004","customer_id":"ec16-a","load_amount":"$5000.00","time":"2024-03-11T00:00:00Z"}

@@ -1,0 +1,5 @@
+{"id":"mon","customer_id":"ec52-a","accepted":true}
+{"id":"tue","customer_id":"ec52-a","accepted":true}
+{"id":"late-mon","customer_id":"ec52-a","accepted":false}
+{"id":"prev-sun","customer_id":"ec52-a","accepted":true}
+{"id":"wed","customer_id":"ec52-a","accepted":true}

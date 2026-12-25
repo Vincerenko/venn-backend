@@ -1,0 +1,3 @@
+{"id":"accepted","customer_id":"ec10-a","accepted":true}
+{"id":"declined","customer_id":"ec10-a","accepted":false}
+{"id":"accepted","customer_id":"ec10-b","accepted":true}

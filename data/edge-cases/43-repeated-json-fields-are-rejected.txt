@@ -1,0 +1,6 @@
+{"id":"amount","customer_id":"ec43-a","load_amount":"$1.00","load_amount":"$5000.00","time":"2024-07-01T10:00:00Z"}
+{"id":"first","id":"second","customer_id":"ec43-a","load_amount":"$1.00","time":"2024-07-01T10:00:00Z"}
+{"id":"customer","customer_id":"ec43-b","customer_id":"ec43-a","load_amount":"$1.00","time":"2024-07-01T10:00:00Z"}
+{"id":"time","customer_id":"ec43-a","load_amount":"$1.00","time":"2024-07-02T10:00:00Z","time":"2024-07-01T10:00:00Z"}
+{"id":"valid","customer_id":"ec43-a","load_amount":"$5000.00","time":"2024-07-01T10:00:00Z"}
+{"id":"over","customer_id":"ec43-a","load_amount":"$0.01","time":"2024-07-01T10:00:00Z"}

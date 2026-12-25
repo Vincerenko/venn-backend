@@ -1,0 +1,8 @@
+{"id":null,"customer_id":"ec19-a","load_amount":"$1.00","time":"2024-05-02T10:00:00Z"}
+{"id":"","customer_id":"ec19-a","load_amount":"$1.00","time":"2024-05-02T10:00:00Z"}
+{"id":" ","customer_id":"ec19-a","load_amount":"$1.00","time":"2024-05-02T10:00:00Z"}
+{"id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","customer_id":"ec19-a","load_amount":"$1.00","time":"2024-05-02T10:00:00Z"}
+{"id":"bad\nid","customer_id":"ec19-a","load_amount":"$1.00","time":"2024-05-02T10:00:00Z"}
+{"id":"valid","customer_id":null,"load_amount":"$1.00","time":"2024-05-02T10:00:00Z"}
+{"id":"valid","customer_id":"\u0000","load_amount":"$1.00","time":"2024-05-02T10:00:00Z"}
+{"id":"ec19-valid","customer_id":"ec19-a","load_amount":"$1.00","time":"2024-05-02T10:00:00Z"}

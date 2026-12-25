@@ -1,0 +1,4 @@
+{"id":"one","customer_id":"ec51-a","accepted":true}
+{"id":"two","customer_id":"ec51-a","accepted":true}
+{"id":"three","customer_id":"ec51-a","accepted":true}
+{"id":"four","customer_id":"ec51-a","accepted":false}

@@ -1,0 +1,3 @@
+{"id":"\ud800","customer_id":"ec24-a","load_amount":"$1.00","time":"2024-05-08T10:00:00Z"}
+{"id":"1","customer_id":"ec24-\udc00","load_amount":"$1.00","time":"2024-05-08T10:00:00Z"}
+{"id":"\ud83d\ude00","customer_id":"ec24-a","load_amount":"$1.00","time":"2024-05-08T10:00:00Z"}

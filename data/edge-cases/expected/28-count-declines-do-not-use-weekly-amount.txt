@@ -1,0 +1,9 @@
+{"id":"20a","customer_id":"ec28-a","accepted":true}
+{"id":"20b","customer_id":"ec28-a","accepted":true}
+{"id":"20c","customer_id":"ec28-a","accepted":true}
+{"id":"20d","customer_id":"ec28-a","accepted":false}
+{"id":"21","customer_id":"ec28-a","accepted":true}
+{"id":"22","customer_id":"ec28-a","accepted":true}
+{"id":"23","customer_id":"ec28-a","accepted":true}
+{"id":"24a","customer_id":"ec28-a","accepted":true}
+{"id":"24b","customer_id":"ec28-a","accepted":false}

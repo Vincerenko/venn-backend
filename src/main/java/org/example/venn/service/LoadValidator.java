@@ -66,9 +66,11 @@ public class LoadValidator {
         if (value == null || value.isBlank() || value.length() > 255) {
             throw new InvalidLoadException(field + " must contain 1 to 255 characters");
         }
-        // PostgreSQL cannot store NUL, and line breaks would corrupt the logs.
-        if (value.chars().anyMatch(Character::isISOControl)) {
-            throw new InvalidLoadException(field + " must not contain control characters");
+        // PostgreSQL cannot store NUL, line breaks would corrupt the logs, and an unpaired
+        // surrogate would be saved as "?", so different IDs could become equal.
+        if (value.codePoints().anyMatch(c -> Character.isISOControl(c)
+                || Character.getType(c) == Character.SURROGATE)) {
+            throw new InvalidLoadException(field + " must not contain control or broken characters");
         }
     }
 }

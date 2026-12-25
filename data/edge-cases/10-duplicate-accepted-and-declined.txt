@@ -1,0 +1,5 @@
+{"id":"accepted","customer_id":"ec10-a","load_amount":"$3000.00","time":"2024-01-01T08:00:00Z"}
+{"id":"declined","customer_id":"ec10-a","load_amount":"$3000.00","time":"2024-01-01T08:01:00Z"}
+{"id":"accepted","customer_id":"ec10-a","load_amount":"$10.00","time":"2024-01-01T08:02:00Z"}
+{"id":"declined","customer_id":"ec10-a","load_amount":"$100.00","time":"2024-01-02T08:00:00Z"}
+{"id":"accepted","customer_id":"ec10-b","load_amount":"$100.00","time":"2024-01-02T08:01:00Z"}

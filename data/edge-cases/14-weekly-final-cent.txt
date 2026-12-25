@@ -1,0 +1,6 @@
+{"id":"ec14-001","customer_id":"ec14-a","load_amount":"$5000.00","time":"2024-04-01T12:00:00Z"}
+{"id":"ec14-002","customer_id":"ec14-a","load_amount":"$5000.00","time":"2024-04-02T12:00:00Z"}
+{"id":"ec14-003","customer_id":"ec14-a","load_amount":"$5000.00","time":"2024-04-03T12:00:00Z"}
+{"id":"ec14-004","customer_id":"ec14-a","load_amount":"$4999.99","time":"2024-04-04T12:00:00Z"}
+{"id":"ec14-005","customer_id":"ec14-a","load_amount":"$0.01","time":"2024-04-05T12:00:00Z"}
+{"id":"ec14-006","customer_id":"ec14-a","load_amount":"$0.01","time":"2024-04-05T12:00:01Z"}

@@ -1,0 +1,10 @@
+{"id":"mon0","customer_id":"ec45-a","accepted":true}
+{"id":"mon1","customer_id":"ec45-a","accepted":true}
+{"id":"mon2","customer_id":"ec45-a","accepted":true}
+{"id":"count","customer_id":"ec45-a","accepted":false}
+{"id":"d6","customer_id":"ec45-a","accepted":true}
+{"id":"d7","customer_id":"ec45-a","accepted":true}
+{"id":"d8","customer_id":"ec45-a","accepted":true}
+{"id":"fri","customer_id":"ec45-a","accepted":true}
+{"id":"over","customer_id":"ec45-a","accepted":false}
+{"id":"next","customer_id":"ec45-a","accepted":true}

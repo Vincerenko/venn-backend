@@ -1,0 +1,5 @@
+{"id":"1'); DELETE FROM load_attempt; --","customer_id":"ec44-a","load_amount":"$5000.00","time":"2024-07-02T10:00:00Z"}
+{"id":"2","customer_id":"ec44-a' OR '1'='1","load_amount":"$5000.00","time":"2024-07-02T10:00:00Z"}
+{"id":"3","customer_id":"ec44-a","load_amount":"$1.00'; DROP TABLE customer; --","time":"2024-07-02T10:00:00Z"}
+{"id":"4","customer_id":"ec44-a","load_amount":"$1.00","time":"2024-07-02T10:00:00Z'; DROP TABLE customer; --"}
+{"id":"5","customer_id":"ec44-a","load_amount":"$0.01","time":"2024-07-02T10:00:00Z"}

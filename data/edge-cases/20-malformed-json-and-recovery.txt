@@ -1,0 +1,7 @@
+{"id":"ec20-001","customer_id":"ec20-a","load_amount":"$1.00","time":"2024-05-03T10:00:00Z"}
+{"id":"broken",
+   
+null
+[]
+{"id":"missing-fields"}
+{"id":"ec20-002","customer_id":"ec20-a","load_amount":"$2.00","time":"2024-05-03T10:00:01Z"}

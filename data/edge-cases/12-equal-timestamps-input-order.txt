@@ -1,0 +1,4 @@
+{"id":"z","customer_id":"ec12-a","load_amount":"$3000.00","time":"2024-04-01T12:00:00Z"}
+{"id":"a","customer_id":"ec12-a","load_amount":"$2500.00","time":"2024-04-01T12:00:00Z"}
+{"id":"m","customer_id":"ec12-a","load_amount":"$2000.00","time":"2024-04-01T12:00:00Z"}
+{"id":"b","customer_id":"ec12-a","load_amount":"$0.01","time":"2024-04-01T12:00:00Z"}

@@ -21,11 +21,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(properties = {
-        "app.processing-enabled=false",
-        "spring.datasource.url=jdbc:postgresql://localhost:${VENN_DB_PORT:5432}/${VENN_DB_NAME:venn}?currentSchema=venn_test",
-        "spring.sql.init.schema-locations=classpath:test-schema-init.sql,classpath:schema.sql"
-})
+@SpringBootTest(properties = "app.processing-enabled=false")
 class LoadProcessingTests {
     @Autowired LoadProcessingService service;
     @Autowired LoadValidator validator;

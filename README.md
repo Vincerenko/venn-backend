@@ -110,7 +110,7 @@ Loads seen in an earlier run are duplicates and get no new response. For that re
 - In the provided file every decline is caused by the daily amount. The weekly limit and the daily count are never reached, so they have their own tests.
 - Unit tests cover validation, limits, configuration and JSON handling.
 - The same behaviour tests, including concurrent loads, run on H2 and on PostgreSQL through Testcontainers. The PostgreSQL tests are skipped if Docker is not running.
-- Every file in `test-data/input` is processed on both databases and compared with the file of the same name in `test-data/edge-cases/expected-output`. `00-provided.txt` is the pair provided with the task. To add a case, add a pair of files; the tests pick it up and fail if one of the two is missing.
+- Every file in `test-data/input` is processed on both databases and compared with the file of the same name in `test-data/expected-output`. `00-provided.txt` is the pair provided with the task. To add a case, add a pair of files; the tests pick it up and fail if one of the two is missing.
 - Random loads are compared with a simple in-memory model, which also reaches the limits that the provided file does not.
 - End-to-end tests start the application with real files and compare the result with the provided output.
 

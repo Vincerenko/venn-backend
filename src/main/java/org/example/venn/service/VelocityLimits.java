@@ -11,25 +11,27 @@ import java.util.Optional;
 @Component
 public class VelocityLimits {
     /** Checked in this order. To add a limit, add a rule. */
-    private final List<VelocityRule> rules;
+    private final List<VelocityRule> velocityRules;
 
-    public VelocityLimits(LimitProperties limits) {
-        int dailyCount = limits.dailyCount();
-        long dailyCents = limits.dailyAmountCents();
-        long weeklyCents = limits.weeklyAmountCents();
-        this.rules = List.of(
+    public VelocityLimits(LimitProperties limitProperties) {
+        int maxDailyCount = limitProperties.dailyCount();
+        long maxDailyCents = limitProperties.dailyAmountCents();
+        long maxWeeklyCents = limitProperties.weeklyAmountCents();
+        this.velocityRules = List.of(
                 new VelocityRule(DeclineReason.DAILY_COUNT_EXCEEDED,
-                        (amount, usage) -> usage.dailyCount() >= dailyCount),
+                        (amountCents, currentUsage) -> currentUsage.dailyCount() >= maxDailyCount),
                 new VelocityRule(DeclineReason.DAILY_AMOUNT_EXCEEDED,
-                        (amount, usage) -> exceeds(dailyCents, usage.dailyCents(), amount)),
+                        (amountCents, currentUsage) ->
+                                exceeds(maxDailyCents, currentUsage.dailyCents(), amountCents)),
                 new VelocityRule(DeclineReason.WEEKLY_AMOUNT_EXCEEDED,
-                        (amount, usage) -> exceeds(weeklyCents, usage.weeklyCents(), amount)));
+                        (amountCents, currentUsage) ->
+                                exceeds(maxWeeklyCents, currentUsage.weeklyCents(), amountCents)));
     }
 
     /** Returns the first limit the load would break, or empty if the load is allowed. */
-    public Optional<DeclineReason> check(long amountCents, Usage usage) {
-        return rules.stream()
-                .filter(rule -> rule.isBrokenBy(amountCents, usage))
+    public Optional<DeclineReason> check(long amountCents, Usage currentUsage) {
+        return velocityRules.stream()
+                .filter(rule -> rule.isBrokenBy(amountCents, currentUsage))
                 .map(VelocityRule::reason)
                 .findFirst();
     }

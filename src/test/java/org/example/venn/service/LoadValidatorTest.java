@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class LoadValidatorTest {
     private static final String TIME = "2026-01-05T12:00:00Z";
-    private final LoadValidator validator = new LoadValidator();
+    private final LoadValidator loadValidator = new LoadValidator();
 
     @ParameterizedTest
     @CsvSource({"$0.01, 1", "$123.45, 12345", "$0005.00, 500", "$92233720368547758.07, 9223372036854775807"})
@@ -77,11 +77,11 @@ class LoadValidatorTest {
 
     @Test
     void rejectsMissingRequest() {
-        assertThatThrownBy(() -> validator.validate(null)).isInstanceOf(InvalidLoadException.class);
+        assertThatThrownBy(() -> loadValidator.validate(null)).isInstanceOf(InvalidLoadException.class);
     }
 
     private ValidatedLoad validate(String id, String customer, String amount, String time) {
-        return validator.validate(new LoadRequest(id, customer, amount, time));
+        return loadValidator.validate(new LoadRequest(id, customer, amount, time));
     }
 
     private void assertInvalid(String id, String customer, String amount, String time, String field) {

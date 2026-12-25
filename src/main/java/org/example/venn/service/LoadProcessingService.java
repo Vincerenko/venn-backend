@@ -16,36 +16,38 @@ import java.util.Optional;
 @Service
 public class LoadProcessingService {
     private static final Logger log = LoggerFactory.getLogger(LoadProcessingService.class);
-    private final LoadValidator validator;
-    private final LoadRepository repository;
-    private final VelocityLimits limits;
 
-    public LoadProcessingService(LoadValidator validator, LoadRepository repository,
-                                 VelocityLimits limits) {
-        this.validator = validator;
-        this.repository = repository;
-        this.limits = limits;
+    private final LoadValidator loadValidator;
+    private final LoadRepository loadRepository;
+    private final VelocityLimits velocityLimits;
+
+    public LoadProcessingService(LoadValidator loadValidator, LoadRepository loadRepository,
+                                 VelocityLimits velocityLimits) {
+        this.loadValidator = loadValidator;
+        this.loadRepository = loadRepository;
+        this.velocityLimits = velocityLimits;
     }
 
     /** Decides on a load and records the decision. Returns empty for a duplicate load ID. */
     @Transactional
-    public Optional<LoadResponse> process(LoadRequest request) {
-        validator.validateIdentity(request);
-        repository.lockCustomer(request.customerId());
-        if (repository.exists(request.customerId(), request.id())) {
+    public Optional<LoadResponse> process(LoadRequest loadRequest) {
+        loadValidator.validateIdentity(loadRequest);
+        loadRepository.lockCustomer(loadRequest.customerId());
+        if (loadRepository.exists(loadRequest.customerId(), loadRequest.id())) {
             log.info("Duplicate load ignored: customer_id={}, id={}",
-                    request.customerId(), request.id());
+                    loadRequest.customerId(), loadRequest.id());
             return Optional.empty();
         }
-        ValidatedLoad load = validator.validate(request);
-        Usage usage = repository.usage(load);
-        Optional<DeclineReason> declineReason = limits.check(load.amountCents(), usage);
-        repository.save(load, declineReason.orElse(null));
+        ValidatedLoad validatedLoad = loadValidator.validate(loadRequest);
+        Usage currentUsage = loadRepository.usage(validatedLoad);
+        Optional<DeclineReason> declineReason = velocityLimits.check(validatedLoad.amountCents(), currentUsage);
+        loadRepository.save(validatedLoad, declineReason.orElse(null));
         declineReason.ifPresent(reason -> log.info(
                 "Load declined: customer_id={}, id={}, reason={}, amount_cents={}, "
                         + "daily_cents={}, daily_count={}, weekly_cents={}",
-                load.customerId(), load.id(), reason, load.amountCents(),
-                usage.dailyCents(), usage.dailyCount(), usage.weeklyCents()));
-        return Optional.of(new LoadResponse(load.id(), load.customerId(), declineReason.isEmpty()));
+                validatedLoad.customerId(), validatedLoad.id(), reason, validatedLoad.amountCents(),
+                currentUsage.dailyCents(), currentUsage.dailyCount(), currentUsage.weeklyCents()));
+        return Optional.of(new LoadResponse(
+                validatedLoad.id(), validatedLoad.customerId(), declineReason.isEmpty()));
     }
 }

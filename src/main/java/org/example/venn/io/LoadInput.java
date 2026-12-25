@@ -18,11 +18,11 @@ final class LoadInput {
     private LoadInput() {
     }
 
-    static BufferedReader open(Path path) throws IOException {
-        CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
+    static BufferedReader open(Path inputPath) throws IOException {
+        CharsetDecoder utf8Decoder = StandardCharsets.UTF_8.newDecoder()
                 .onMalformedInput(CodingErrorAction.REPLACE)
                 .onUnmappableCharacter(CodingErrorAction.REPLACE)
                 .replaceWith(INVALID_BYTES_MARK);
-        return new BufferedReader(new InputStreamReader(Files.newInputStream(path), decoder));
+        return new BufferedReader(new InputStreamReader(Files.newInputStream(inputPath), utf8Decoder));
     }
 }

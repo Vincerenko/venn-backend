@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class VelocityLimitsTest {
-    private final VelocityLimits limits = new VelocityLimits(
+    private final VelocityLimits velocityLimits = new VelocityLimits(
             new LimitProperties(new BigDecimal("5000"), new BigDecimal("20000"), 3));
 
     @ParameterizedTest(name = "{0} cents on top of {1}/{2}/{3} -> {4}")
@@ -32,7 +32,7 @@ class VelocityLimitsTest {
     })
     void reportsTheFirstBrokenLimit(long amount, long dailyCents, long dailyCount, long weeklyCents,
                                     DeclineReason expected) {
-        assertThat(limits.check(amount, new Usage(dailyCents, dailyCount, weeklyCents)).orElse(null))
+        assertThat(velocityLimits.check(amount, new Usage(dailyCents, dailyCount, weeklyCents)).orElse(null))
                 .isEqualTo(expected);
     }
 }

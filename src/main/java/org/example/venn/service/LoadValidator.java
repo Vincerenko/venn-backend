@@ -18,60 +18,62 @@ import java.util.regex.Pattern;
 @Component
 public class LoadValidator {
     private static final int MAX_ID_LENGTH = 255;
-    private static final Pattern MONEY = Pattern.compile("\\$[0-9]+\\.[0-9]{2}");
+    private static final Pattern AMOUNT_FORMAT = Pattern.compile("\\$[0-9]+\\.[0-9]{2}");
     // Far outside real data, but well within what the database can store.
     private static final Instant MIN_TIME = Instant.parse("1900-01-01T00:00:00Z");
     private static final Instant MAX_TIME = Instant.parse("3000-01-01T00:00:00Z");
 
-    public ValidatedLoad validate(LoadRequest request) {
-        validateIdentity(request);
-        long amountCents = parseAmount(request.loadAmount());
-        Instant time = parseTime(request.time());
-        LocalDate day = time.atZone(ZoneOffset.UTC).toLocalDate();
-        LocalDate weekStart = day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-        return new ValidatedLoad(request.id(), request.customerId(), amountCents, time, day, weekStart);
+    public ValidatedLoad validate(LoadRequest loadRequest) {
+        validateIdentity(loadRequest);
+        long amountCents = parseAmount(loadRequest.loadAmount());
+        Instant attemptedAt = parseTime(loadRequest.time());
+        LocalDate loadDay = attemptedAt.atZone(ZoneOffset.UTC).toLocalDate();
+        LocalDate weekStart = loadDay.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        return new ValidatedLoad(loadRequest.id(), loadRequest.customerId(), amountCents,
+                attemptedAt, loadDay, weekStart);
     }
 
-    public void validateIdentity(LoadRequest request) {
-        require(request != null, "Expected a JSON object");
-        requireId(request.id(), "id");
-        requireId(request.customerId(), "customer_id");
+    public void validateIdentity(LoadRequest loadRequest) {
+        require(loadRequest != null, "Expected a JSON object");
+        requireId(loadRequest.id(), "id");
+        requireId(loadRequest.customerId(), "customer_id");
     }
 
-    private static void requireId(String value, String field) {
-        require(value != null && !value.isBlank() && value.length() <= MAX_ID_LENGTH,
-                field + " must contain 1 to " + MAX_ID_LENGTH + " characters");
+    private static void requireId(String id, String fieldName) {
+        require(id != null && !id.isBlank() && id.length() <= MAX_ID_LENGTH,
+                fieldName + " must contain 1 to " + MAX_ID_LENGTH + " characters");
         // PostgreSQL cannot store NUL, line breaks would corrupt the logs, and an unpaired
         // surrogate would be saved as "?", so different IDs could become equal.
-        require(value.chars().noneMatch(Character::isISOControl) && !UnicodeText.hasUnpairedSurrogate(value),
-                field + " must not contain control or broken characters");
+        require(id.chars().noneMatch(Character::isISOControl) && !UnicodeText.hasUnpairedSurrogate(id),
+                fieldName + " must not contain control or broken characters");
     }
 
-    private static long parseAmount(String value) {
-        require(value != null && MONEY.matcher(value).matches(), "load_amount must have the form $123.45");
-        long cents = amountToCents(value);
-        require(cents > 0, "load_amount must be positive");
-        return cents;
+    private static long parseAmount(String loadAmount) {
+        require(loadAmount != null && AMOUNT_FORMAT.matcher(loadAmount).matches(),
+                "load_amount must have the form $123.45");
+        long amountCents = amountToCents(loadAmount);
+        require(amountCents > 0, "load_amount must be positive");
+        return amountCents;
     }
 
-    private static long amountToCents(String value) {
+    private static long amountToCents(String loadAmount) {
         try {
-            return Money.toCents(new BigDecimal(value.substring(1)));
+            return Money.toCents(new BigDecimal(loadAmount.substring(1)));
         } catch (ArithmeticException e) {
             throw new InvalidLoadException("load_amount is too large", e);
         }
     }
 
-    private static Instant parseTime(String value) {
-        require(value != null, "time is required");
-        Instant time = toInstant(value);
-        require(!time.isBefore(MIN_TIME) && time.isBefore(MAX_TIME), "time is out of range");
-        return time;
+    private static Instant parseTime(String timestamp) {
+        require(timestamp != null, "time is required");
+        Instant attemptedAt = toInstant(timestamp);
+        require(!attemptedAt.isBefore(MIN_TIME) && attemptedAt.isBefore(MAX_TIME), "time is out of range");
+        return attemptedAt;
     }
 
-    private static Instant toInstant(String value) {
+    private static Instant toInstant(String timestamp) {
         try {
-            return Instant.parse(value);
+            return Instant.parse(timestamp);
         } catch (DateTimeParseException e) {
             throw new InvalidLoadException("time must be an ISO 8601 timestamp", e);
         }

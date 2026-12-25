@@ -8,10 +8,10 @@ record VelocityRule(DeclineReason reason, Condition brokenWhen) {
 
     @FunctionalInterface
     interface Condition {
-        boolean test(long amountCents, Usage usage);
+        boolean test(long amountCents, Usage currentUsage);
     }
 
-    boolean isBrokenBy(long amountCents, Usage usage) {
-        return brokenWhen.test(amountCents, usage);
+    boolean isBrokenBy(long amountCents, Usage currentUsage) {
+        return brokenWhen.test(amountCents, currentUsage);
     }
 }

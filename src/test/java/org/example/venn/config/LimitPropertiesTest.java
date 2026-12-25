@@ -13,10 +13,10 @@ class LimitPropertiesTest {
 
     @Test
     void convertsDollarsToCents() {
-        var limits = new LimitProperties(new BigDecimal("5000"), new BigDecimal("20000.50"), 3);
+        var limitProperties = new LimitProperties(new BigDecimal("5000"), new BigDecimal("20000.50"), 3);
 
-        assertThat(limits.dailyAmountCents()).isEqualTo(500_000);
-        assertThat(limits.weeklyAmountCents()).isEqualTo(2_000_050);
+        assertThat(limitProperties.dailyAmountCents()).isEqualTo(500_000);
+        assertThat(limitProperties.weeklyAmountCents()).isEqualTo(2_000_050);
     }
 
     @ParameterizedTest

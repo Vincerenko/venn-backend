@@ -26,44 +26,44 @@ public class JsonLinesProcessor {
     // A valid load is far shorter. Parsing a number with millions of digits takes minutes.
     private static final int MAX_LINE_LENGTH = 16_384;
 
-    private final JsonMapper json;
-    private final LoadProcessingService service;
+    private final JsonMapper jsonMapper;
+    private final LoadProcessingService loadProcessingService;
 
-    public JsonLinesProcessor(JsonMapper json, LoadProcessingService service) {
-        this.json = json;
-        this.service = service;
+    public JsonLinesProcessor(JsonMapper jsonMapper, LoadProcessingService loadProcessingService) {
+        this.jsonMapper = jsonMapper;
+        this.loadProcessingService = loadProcessingService;
     }
 
     /**
      * Writes one response per decided load. Malformed lines are logged and skipped;
      * any other failure, such as a lost database connection, stops processing.
      */
-    public ProcessingSummary process(BufferedReader reader, Writer writer) throws IOException {
-        Map<LineOutcome, Long> counts = new EnumMap<>(LineOutcome.class);
+    public ProcessingSummary process(BufferedReader loadReader, Writer responseWriter) throws IOException {
+        Map<LineOutcome, Long> outcomeCounts = new EnumMap<>(LineOutcome.class);
         long lineNumber = 0;
         String line;
-        while ((line = reader.readLine()) != null) {
+        while ((line = loadReader.readLine()) != null) {
             lineNumber++;
-            String content = lineNumber == 1 ? withoutByteOrderMark(line) : line;
-            counts.merge(processLine(content, lineNumber, writer), 1L, Long::sum);
+            String lineContent = lineNumber == 1 ? withoutByteOrderMark(line) : line;
+            outcomeCounts.merge(processLine(lineContent, lineNumber, responseWriter), 1L, Long::sum);
         }
-        ProcessingSummary summary = ProcessingSummary.of(counts);
+        ProcessingSummary summary = ProcessingSummary.of(outcomeCounts);
         log.info("Processing complete: accepted={}, declined={}, duplicates={}, invalid={}",
                 summary.accepted(), summary.declined(), summary.duplicates(), summary.invalid());
         return summary;
     }
 
-    private LineOutcome processLine(String line, long lineNumber, Writer writer) throws IOException {
+    private LineOutcome processLine(String line, long lineNumber, Writer responseWriter) throws IOException {
         try {
             requireAllowedLength(line);
             if (line.isBlank()) {
                 return LineOutcome.BLANK;
             }
-            Optional<LoadResponse> response = service.process(parse(line));
+            Optional<LoadResponse> response = loadProcessingService.process(parseLoadRequest(line));
             if (response.isEmpty()) {
                 return LineOutcome.DUPLICATE;
             }
-            write(response.get(), writer);
+            writeResponse(response.get(), responseWriter);
             return response.get().accepted() ? LineOutcome.ACCEPTED : LineOutcome.DECLINED;
         } catch (InvalidLoadException e) {
             log.warn("Skipping line {}: {}", lineNumber, e.getMessage());
@@ -73,23 +73,23 @@ public class JsonLinesProcessor {
         }
     }
 
-    private LoadRequest parse(String line) {
+    private LoadRequest parseLoadRequest(String line) {
         if (UnicodeText.hasUnpairedSurrogate(line)) {
             throw new InvalidLoadException("not valid UTF-8");
         }
         try {
-            return json.readValue(line, LoadRequest.class);
+            return jsonMapper.readValue(line, LoadRequest.class);
         } catch (JacksonException e) {
             // The parser's message can quote the input, which may hold sensitive data.
-            Object column = e.getLocation() == null ? "unknown" : e.getLocation().getColumnNr();
-            throw new InvalidLoadException("not a valid load JSON, see column " + column, e);
+            Object errorColumn = e.getLocation() == null ? "unknown" : e.getLocation().getColumnNr();
+            throw new InvalidLoadException("not a valid load JSON, see column " + errorColumn, e);
         }
     }
 
-    private void write(LoadResponse response, Writer writer) throws IOException {
-        writer.write(json.writeValueAsString(response));
-        writer.write('\n');
-        writer.flush();
+    private void writeResponse(LoadResponse response, Writer responseWriter) throws IOException {
+        responseWriter.write(jsonMapper.writeValueAsString(response));
+        responseWriter.write('\n');
+        responseWriter.flush();
     }
 
     private static void requireAllowedLength(String line) {

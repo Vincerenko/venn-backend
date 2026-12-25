@@ -12,10 +12,10 @@ import java.time.temporal.ChronoUnit;
 
 @Repository
 public class LoadRepository {
-    private final JdbcTemplate jdbc;
+    private final JdbcTemplate jdbcTemplate;
 
-    public LoadRepository(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    public LoadRepository(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     /**
@@ -24,33 +24,35 @@ public class LoadRepository {
      * because there must be something to lock before any load is stored.
      */
     public void lockCustomer(String customerId) {
-        jdbc.update("INSERT INTO customer (customer_id) VALUES (?) ON CONFLICT DO NOTHING", customerId);
-        jdbc.queryForObject("SELECT customer_id FROM customer WHERE customer_id = ? FOR UPDATE",
+        jdbcTemplate.update("INSERT INTO customer (customer_id) VALUES (?) ON CONFLICT DO NOTHING", customerId);
+        jdbcTemplate.queryForObject("SELECT customer_id FROM customer WHERE customer_id = ? FOR UPDATE",
                 String.class, customerId);
     }
 
     public boolean exists(String customerId, String loadId) {
-        Long count = jdbc.queryForObject("""
+        Long matchingLoads = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM load_attempt WHERE customer_id = ? AND load_id = ?
                 """, Long.class, customerId, loadId);
-        return count != null && count > 0;
+        return matchingLoads != null && matchingLoads > 0;
     }
 
     /** Sums accepted loads only. The load's day always falls within its week. */
     public Usage usage(ValidatedLoad load) {
-        return jdbc.queryForObject("""
+        return jdbcTemplate.queryForObject("""
                 SELECT COALESCE(SUM(CASE WHEN load_day = ? THEN amount_cents ELSE 0 END), 0) AS daily_cents,
                        COALESCE(SUM(CASE WHEN load_day = ? THEN 1 ELSE 0 END), 0) AS daily_count,
                        COALESCE(SUM(amount_cents), 0) AS weekly_cents
                 FROM load_attempt
                 WHERE customer_id = ? AND week_start = ? AND accepted = TRUE
-                """, (rs, row) -> new Usage(rs.getLong("daily_cents"), rs.getLong("daily_count"),
-                        rs.getLong("weekly_cents")),
+                """, (resultSet, rowNumber) -> new Usage(
+                        resultSet.getLong("daily_cents"),
+                        resultSet.getLong("daily_count"),
+                        resultSet.getLong("weekly_cents")),
                 load.day(), load.day(), load.customerId(), load.weekStart());
     }
 
     public void save(ValidatedLoad load, @Nullable DeclineReason declineReason) {
-        jdbc.update("""
+        jdbcTemplate.update("""
                 INSERT INTO load_attempt (customer_id, load_id, amount_cents, attempted_at,
                                           load_day, week_start, accepted, decline_reason)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)

@@ -20,49 +20,49 @@ public class FileRunner implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(FileRunner.class);
     private static final String STANDARD_OUTPUT = "-";
 
-    private final JsonLinesProcessor processor;
-    private final String input;
-    private final String output;
-    private final boolean appendOutput;
+    private final JsonLinesProcessor jsonLinesProcessor;
+    private final String inputFile;
+    private final String outputTarget;
+    private final boolean appendToOutputFile;
 
-    public FileRunner(JsonLinesProcessor processor, @Value("${app.input}") String input,
-                      @Value("${app.output}") String output,
-                      @Value("${app.output-append}") boolean appendOutput) {
-        this.processor = processor;
-        this.input = input;
-        this.output = output;
-        this.appendOutput = appendOutput;
+    public FileRunner(JsonLinesProcessor jsonLinesProcessor, @Value("${app.input}") String inputFile,
+                      @Value("${app.output}") String outputTarget,
+                      @Value("${app.output-append}") boolean appendToOutputFile) {
+        this.jsonLinesProcessor = jsonLinesProcessor;
+        this.inputFile = inputFile;
+        this.outputTarget = outputTarget;
+        this.appendToOutputFile = appendToOutputFile;
     }
 
     @Override
     public void run(ApplicationArguments args) throws IOException {
-        Path inputPath = existingInput();
+        Path inputPath = requireInputFile();
         log.info("Processing input file {}", inputPath);
-        try (BufferedReader reader = LoadInput.open(inputPath);
-             BufferedWriter writer = openOutput(inputPath)) {
-            processor.process(reader, writer);
+        try (BufferedReader loadReader = LoadInput.open(inputPath);
+             BufferedWriter responseWriter = openOutput(inputPath)) {
+            jsonLinesProcessor.process(loadReader, responseWriter);
         }
     }
 
-    private Path existingInput() {
-        Path path = Path.of(input);
-        if (!Files.isRegularFile(path)) {
-            throw new IllegalArgumentException("Input file not found: " + path.toAbsolutePath());
+    private Path requireInputFile() {
+        Path inputPath = Path.of(inputFile);
+        if (!Files.isRegularFile(inputPath)) {
+            throw new IllegalArgumentException("Input file not found: " + inputPath.toAbsolutePath());
         }
-        return path;
+        return inputPath;
     }
 
     private BufferedWriter openOutput(Path inputPath) throws IOException {
-        if (STANDARD_OUTPUT.equals(output)) {
+        if (STANDARD_OUTPUT.equals(outputTarget)) {
             return ResponseOutput.standardOutput(System.out);
         }
-        Path outputPath = Path.of(output);
+        Path outputPath = Path.of(outputTarget);
         if (Files.exists(outputPath) && Files.isSameFile(inputPath, outputPath)) {
             throw new IllegalArgumentException("Input and output must be different files");
         }
         // When history outlives the run, so must the output: earlier loads are now
         // duplicates and would not be written again.
-        return appendOutput
+        return appendToOutputFile
                 ? ResponseOutput.appendToFile(outputPath) : ResponseOutput.replaceFile(outputPath);
     }
 }

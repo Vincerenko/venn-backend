@@ -25,15 +25,15 @@ public record LimitProperties(BigDecimal dailyAmount, BigDecimal weeklyAmount, i
         return toCents(weeklyAmount, "weekly-amount");
     }
 
-    private static long toCents(BigDecimal amount, String name) {
-        if (amount == null || amount.signum() <= 0) {
-            throw new IllegalArgumentException("app.limits." + name + " must be positive");
+    private static long toCents(BigDecimal dollars, String propertyName) {
+        if (dollars == null || dollars.signum() <= 0) {
+            throw new IllegalArgumentException("app.limits." + propertyName + " must be positive");
         }
         try {
-            return Money.toCents(amount);
+            return Money.toCents(dollars);
         } catch (ArithmeticException e) {
             throw new IllegalArgumentException(
-                    "app.limits." + name + " must be a valid amount in whole cents", e);
+                    "app.limits." + propertyName + " must be a valid amount in whole cents", e);
         }
     }
 }

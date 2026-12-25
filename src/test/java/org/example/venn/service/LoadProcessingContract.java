@@ -44,16 +44,16 @@ abstract class LoadProcessingContract {
     private static final Path INPUT = Path.of("test-data/input");
     private static final Path EXPECTED_OUTPUT = Path.of("test-data/expected-output");
 
-    @Autowired LoadProcessingService service;
-    @Autowired LoadRepository repository;
-    @Autowired JsonLinesProcessor processor;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired TransactionTemplate transaction;
+    @Autowired LoadProcessingService loadProcessingService;
+    @Autowired LoadRepository loadRepository;
+    @Autowired JsonLinesProcessor jsonLinesProcessor;
+    @Autowired JdbcTemplate jdbcTemplate;
+    @Autowired TransactionTemplate transactionTemplate;
 
     @BeforeEach
     void clearHistory() {
-        jdbc.update("DELETE FROM load_attempt");
-        jdbc.update("DELETE FROM customer");
+        jdbcTemplate.update("DELETE FROM load_attempt");
+        jdbcTemplate.update("DELETE FROM customer");
     }
 
     @Test
@@ -85,9 +85,9 @@ abstract class LoadProcessingContract {
         assertThat(accepted("sun", "c", "$5000.00", "2026-01-11T23:59:59.999999999Z")).isTrue();
         assertThat(accepted("mon", "c", "$5000.00", "2026-01-12T00:00:00Z")).isTrue();
 
-        Instant stored = jdbc.queryForObject("""
+        Instant stored = jdbcTemplate.queryForObject("""
                 SELECT attempted_at FROM load_attempt WHERE customer_id = 'c' AND load_id = 'sun'
-                """, (rs, row) -> rs.getObject(1, OffsetDateTime.class).toInstant());
+                """, (resultSet, rowNumber) -> resultSet.getObject(1, OffsetDateTime.class).toInstant());
         assertThat(stored).isEqualTo(Instant.parse("2026-01-11T23:59:59.999999Z"));
     }
 
@@ -135,7 +135,7 @@ abstract class LoadProcessingContract {
             process("week" + day, "c", "$5000.00", "2026-01-0" + day + "T12:00:00Z");
         }
 
-        assertThat(jdbc.queryForList("""
+        assertThat(jdbcTemplate.queryForList("""
                 SELECT load_id || ':' || decline_reason FROM load_attempt
                 WHERE accepted = FALSE ORDER BY customer_id
                 """, String.class)).containsExactly(
@@ -149,7 +149,7 @@ abstract class LoadProcessingContract {
         assertThatThrownBy(() -> process("1", "c", "$1.001", MONDAY))
                 .isInstanceOf(InvalidLoadException.class);
         assertThat(attempts()).isZero();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM customer", Long.class)).isZero();
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM customer", Long.class)).isZero();
         assertThat(accepted("1", "c", "$1.00", MONDAY)).isTrue();
     }
 
@@ -185,8 +185,8 @@ abstract class LoadProcessingContract {
     @Timeout(30)
     void aLockedCustomerDoesNotBlockOthers() throws Exception {
         try (var executor = Executors.newSingleThreadExecutor()) {
-            transaction.executeWithoutResult(status -> {
-                repository.lockCustomer("busy");
+            transactionTemplate.executeWithoutResult(status -> {
+                loadRepository.lockCustomer("busy");
                 Future<Boolean> other = executor.submit(() -> accepted("1", "free", "$1.00", MONDAY));
                 assertThat(other).succeedsWithin(5, TimeUnit.SECONDS).isEqualTo(true);
             });
@@ -197,11 +197,11 @@ abstract class LoadProcessingContract {
     @ParameterizedTest(name = "{0}")
     @MethodSource("inputFiles")
     void inputFileProducesTheExpectedOutput(String name) throws Exception {
-        StringWriter output = new StringWriter();
-        try (BufferedReader reader = Files.newBufferedReader(INPUT.resolve(name))) {
-            processor.process(reader, output);
+        StringWriter writtenResponses = new StringWriter();
+        try (BufferedReader loadReader = Files.newBufferedReader(INPUT.resolve(name))) {
+            jsonLinesProcessor.process(loadReader, writtenResponses);
         }
-        assertThat(output.toString().lines())
+        assertThat(writtenResponses.toString().lines())
                 .containsExactlyElementsOf(Files.readAllLines(EXPECTED_OUTPUT.resolve(name)));
     }
 
@@ -246,7 +246,7 @@ abstract class LoadProcessingContract {
             assertThat(actual).as("load %d: %s %s %d at %s", i, customer, id, cents, time)
                     .isEqualTo(expected);
         }
-        assertThat(jdbc.queryForList("""
+        assertThat(jdbcTemplate.queryForList("""
                 SELECT DISTINCT decline_reason FROM load_attempt WHERE decline_reason IS NOT NULL
                 """, String.class)).as("the random loads reach every limit").hasSize(3);
     }
@@ -284,7 +284,7 @@ abstract class LoadProcessingContract {
     }
 
     private Optional<LoadResponse> process(String id, String customer, String amount, String time) {
-        return service.process(new LoadRequest(id, customer, amount, time));
+        return loadProcessingService.process(new LoadRequest(id, customer, amount, time));
     }
 
     private boolean accepted(String id, String customer, String amount, String time) {
@@ -292,7 +292,7 @@ abstract class LoadProcessingContract {
     }
 
     private long attempts() {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM load_attempt", Long.class);
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM load_attempt", Long.class);
     }
 
     /** Releases all tasks at the same moment to make them compete. */

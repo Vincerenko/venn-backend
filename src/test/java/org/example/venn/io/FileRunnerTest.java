@@ -28,13 +28,13 @@ class FileRunnerTest {
     private static final String SECOND_RESPONSE = "{\"id\":\"2\",\"customer_id\":\"c\",\"accepted\":false}";
 
     @TempDir Path directory;
-    private Path input;
-    private Path output;
+    private Path inputFile;
+    private Path outputFile;
 
     @BeforeEach
     void setUp() {
-        input = directory.resolve("input.txt");
-        output = directory.resolve("output.txt");
+        inputFile = directory.resolve("input.txt");
+        outputFile = directory.resolve("output.txt");
     }
 
     @Test
@@ -42,9 +42,9 @@ class FileRunnerTest {
         List<String> expected = Files.readAllLines(Path.of("test-data/expected-output/00-provided.txt"));
 
         for (int run = 1; run <= 2; run++) {
-            run("--app.input=test-data/input/00-provided.txt", "--app.output=" + output);
-            assertThat(output).as("run %d", run).content().hasLineCount(999);
-            assertThat(Files.readAllLines(output)).as("run %d", run).isEqualTo(expected);
+            run("--app.input=test-data/input/00-provided.txt", "--app.output=" + outputFile);
+            assertThat(outputFile).as("run %d", run).content().hasLineCount(999);
+            assertThat(Files.readAllLines(outputFile)).as("run %d", run).isEqualTo(expected);
         }
     }
 
@@ -53,22 +53,22 @@ class FileRunnerTest {
         String database = "--spring.datasource.url=jdbc:h2:file:" + directory.resolve("history")
                 + ";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE";
         String[] args = {database, "--app.output-append=true",
-                "--app.input=" + input, "--app.output=" + output};
+                "--app.input=" + inputFile, "--app.output=" + outputFile};
 
-        Files.write(input, List.of(FIRST, "{bad"));
+        Files.write(inputFile, List.of(FIRST, "{bad"));
         run(args);
-        Files.write(input, List.of(FIRST, SECOND));
+        Files.write(inputFile, List.of(FIRST, SECOND));
         run(args);
         run(args);
 
-        assertThat(Files.readAllLines(output)).containsExactly(FIRST_RESPONSE, SECOND_RESPONSE);
+        assertThat(Files.readAllLines(outputFile)).containsExactly(FIRST_RESPONSE, SECOND_RESPONSE);
     }
 
     @Test
     void writesOnlyResponsesToStandardOutput(CapturedOutput console) throws IOException {
-        Files.write(input, List.of(FIRST, "{bad", SECOND));
+        Files.write(inputFile, List.of(FIRST, "{bad", SECOND));
 
-        run("--app.input=" + input);
+        run("--app.input=" + inputFile);
 
         assertThat(console.getOut().lines()).containsExactly(FIRST_RESPONSE, SECOND_RESPONSE);
         assertThat(console.getErr())
@@ -79,11 +79,11 @@ class FileRunnerTest {
 
     @Test
     void aByteOrderMarkDoesNotLoseTheFirstLoad() throws IOException {
-        Files.writeString(input, "\uFEFF" + FIRST + "\r\n" + SECOND);
+        Files.writeString(inputFile, "\uFEFF" + FIRST + "\r\n" + SECOND);
 
-        run("--app.input=" + input, "--app.output=" + output);
+        run("--app.input=" + inputFile, "--app.output=" + outputFile);
 
-        assertThat(Files.readAllLines(output)).containsExactly(FIRST_RESPONSE, SECOND_RESPONSE);
+        assertThat(Files.readAllLines(outputFile)).containsExactly(FIRST_RESPONSE, SECOND_RESPONSE);
     }
 
     @Test
@@ -99,11 +99,11 @@ class FileRunnerTest {
             bytes.write(line);
             bytes.write('\n');
         }
-        Files.write(input, bytes.toByteArray());
+        Files.write(inputFile, bytes.toByteArray());
 
-        run("--app.input=" + input, "--app.output=" + output);
+        run("--app.input=" + inputFile, "--app.output=" + outputFile);
 
-        assertThat(Files.readAllLines(output)).containsExactly(FIRST_RESPONSE, SECOND_RESPONSE);
+        assertThat(Files.readAllLines(outputFile)).containsExactly(FIRST_RESPONSE, SECOND_RESPONSE);
         assertThat(console.getErr()).contains("Skipping line 2: not valid UTF-8",
                 "Skipping line 3: not valid UTF-8");
     }
@@ -119,11 +119,11 @@ class FileRunnerTest {
         bytes.write("\",\"customer_id\":\"c\",\"load_amount\":\"$1.00\","
                 .concat("\"time\":\"2026-01-05T12:00:00Z\"}\n").getBytes(StandardCharsets.UTF_8));
         bytes.write(supplementary.getBytes(StandardCharsets.UTF_8));
-        Files.write(input, bytes.toByteArray());
+        Files.write(inputFile, bytes.toByteArray());
 
-        run("--app.input=" + input, "--app.output=" + output);
+        run("--app.input=" + inputFile, "--app.output=" + outputFile);
 
-        assertThat(Files.readAllLines(output)).containsExactly(
+        assertThat(Files.readAllLines(outputFile)).containsExactly(
                 "{\"id\":\"a\uFFFDb\",\"customer_id\":\"c\",\"accepted\":true}",
                 "{\"id\":\"\uD83D\uDFFF\",\"customer_id\":\"c\",\"accepted\":true}");
     }
@@ -133,53 +133,53 @@ class FileRunnerTest {
         String database = "--spring.datasource.url=jdbc:h2:file:" + directory.resolve("append-history")
                 + ";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE";
         String[] args = {database, "--app.output-append=true",
-                "--app.input=" + input, "--app.output=" + output};
-        Files.write(input, List.of(FIRST));
+                "--app.input=" + inputFile, "--app.output=" + outputFile};
+        Files.write(inputFile, List.of(FIRST));
         run(args);
-        Files.writeString(output, FIRST_RESPONSE);
-        Files.write(input, List.of(SECOND));
+        Files.writeString(outputFile, FIRST_RESPONSE);
+        Files.write(inputFile, List.of(SECOND));
 
         run(args);
 
-        assertThat(Files.readAllLines(output)).containsExactly(FIRST_RESPONSE, SECOND_RESPONSE);
+        assertThat(Files.readAllLines(outputFile)).containsExactly(FIRST_RESPONSE, SECOND_RESPONSE);
     }
 
     @Test
     void rejectedInputIsNotCopiedToTheLogs(CapturedOutput console) throws IOException {
-        Files.write(input, List.of("SECRET1", "{\"id\":SECRET2}", load("1", "SECRET3"),
+        Files.write(inputFile, List.of("SECRET1", "{\"id\":SECRET2}", load("1", "SECRET3"),
                 "{\"id\":\"1\",\"SECRET4\":1,\"SECRET4\":2}", load("SECRET5\\n", "$1.00"), FIRST));
 
-        run("--app.input=" + input, "--app.output=" + output);
+        run("--app.input=" + inputFile, "--app.output=" + outputFile);
 
-        assertThat(Files.readAllLines(output)).containsExactly(FIRST_RESPONSE);
+        assertThat(Files.readAllLines(outputFile)).containsExactly(FIRST_RESPONSE);
         assertThat(console.getErr()).contains("invalid=5").doesNotContain("SECRET");
     }
 
     @Test
     void limitsCanBeOverridden() throws IOException {
-        Files.write(input, List.of(FIRST, SECOND));
+        Files.write(inputFile, List.of(FIRST, SECOND));
 
-        run("--app.input=" + input, "--app.output=" + output, "--app.limits.daily-amount=5100");
+        run("--app.input=" + inputFile, "--app.output=" + outputFile, "--app.limits.daily-amount=5100");
 
-        assertThat(Files.readAllLines(output)).hasSize(2).allMatch(line -> line.contains("true"));
+        assertThat(Files.readAllLines(outputFile)).hasSize(2).allMatch(line -> line.contains("true"));
     }
 
     @Test
     void missingInputFailsAndLeavesOutputUntouched() throws IOException {
-        Files.writeString(output, "keep me");
+        Files.writeString(outputFile, "keep me");
 
-        assertThatThrownBy(() -> run("--app.input=" + input, "--app.output=" + output))
+        assertThatThrownBy(() -> run("--app.input=" + inputFile, "--app.output=" + outputFile))
                 .hasMessageContaining("Input file not found");
-        assertThat(output).hasContent("keep me");
+        assertThat(outputFile).hasContent("keep me");
     }
 
     @Test
     void refusesToOverwriteItsOwnInput() throws IOException {
-        Files.write(input, List.of(FIRST));
+        Files.write(inputFile, List.of(FIRST));
 
-        assertThatThrownBy(() -> run("--app.input=" + input, "--app.output=" + input))
+        assertThatThrownBy(() -> run("--app.input=" + inputFile, "--app.output=" + inputFile))
                 .hasMessageContaining("must be different files");
-        assertThat(Files.readAllLines(input)).containsExactly(FIRST);
+        assertThat(Files.readAllLines(inputFile)).containsExactly(FIRST);
     }
 
     private static void run(String... args) {

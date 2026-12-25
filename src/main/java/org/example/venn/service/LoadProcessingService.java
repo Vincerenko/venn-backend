@@ -31,7 +31,7 @@ public class LoadProcessingService {
     @Transactional
     public Optional<LoadResponse> process(LoadRequest request) {
         validator.validateIdentity(request);
-        repository.lockProcessing();
+        repository.lockCustomer(request.customerId());
         if (repository.exists(request.customerId(), request.id())) {
             log.info("Duplicate load ignored: customer_id={}, id={}",
                     request.customerId(), request.id());
@@ -40,7 +40,7 @@ public class LoadProcessingService {
         ValidatedLoad load = validator.validate(request);
         Usage usage = repository.usage(load);
         Optional<DeclineReason> declineReason = limits.check(load.amountCents(), usage);
-        repository.save(load, declineReason);
+        repository.save(load, declineReason.orElse(null));
         declineReason.ifPresent(reason -> log.info(
                 "Load declined: customer_id={}, id={}, reason={}, amount_cents={}, "
                         + "daily_cents={}, daily_count={}, weekly_cents={}",

@@ -3,11 +3,11 @@ package org.example.venn.repository;
 import org.example.venn.model.DeclineReason;
 import org.example.venn.model.Usage;
 import org.example.venn.model.ValidatedLoad;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.time.ZoneOffset;
-import java.util.Optional;
 
 @Repository
 public class LoadRepository {
@@ -17,10 +17,15 @@ public class LoadRepository {
         this.jdbc = jdbc;
     }
 
-    // Held until the surrounding transaction commits or rolls back.
-    public void lockProcessing() {
-        jdbc.queryForObject("SELECT lock_id FROM processing_lock WHERE lock_id = 1 FOR UPDATE",
-                Integer.class);
+    /**
+     * Serializes decisions for one customer until the surrounding transaction ends.
+     * Other customers are not blocked. The row is created on the customer's first load,
+     * because there must be something to lock before any load is stored.
+     */
+    public void lockCustomer(String customerId) {
+        jdbc.update("INSERT INTO customer (customer_id) VALUES (?) ON CONFLICT DO NOTHING", customerId);
+        jdbc.queryForObject("SELECT customer_id FROM customer WHERE customer_id = ? FOR UPDATE",
+                String.class, customerId);
     }
 
     public boolean exists(String customerId, String loadId) {
@@ -43,13 +48,13 @@ public class LoadRepository {
                 load.day(), load.day(), load.customerId(), load.weekStart());
     }
 
-    public void save(ValidatedLoad load, Optional<DeclineReason> declineReason) {
+    public void save(ValidatedLoad load, @Nullable DeclineReason declineReason) {
         jdbc.update("""
                 INSERT INTO load_attempt (customer_id, load_id, amount_cents, attempted_at,
                                           load_day, week_start, accepted, decline_reason)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """, load.customerId(), load.id(), load.amountCents(),
                 load.time().atOffset(ZoneOffset.UTC), load.day(), load.weekStart(),
-                declineReason.isEmpty(), declineReason.map(Enum::name).orElse(null));
+                declineReason == null, declineReason == null ? null : declineReason.name());
     }
 }

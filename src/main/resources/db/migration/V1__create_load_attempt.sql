@@ -1,10 +1,10 @@
-CREATE TABLE processing_lock (
-    lock_id INTEGER PRIMARY KEY
+-- One row per customer, locked while a load is being decided.
+CREATE TABLE customer (
+    customer_id VARCHAR(255) PRIMARY KEY
 );
-INSERT INTO processing_lock (lock_id) VALUES (1);
 
 CREATE TABLE load_attempt (
-    customer_id    VARCHAR(255) NOT NULL,
+    customer_id    VARCHAR(255) NOT NULL REFERENCES customer (customer_id),
     load_id        VARCHAR(255) NOT NULL,
     amount_cents   BIGINT NOT NULL CHECK (amount_cents > 0),
     attempted_at   TIMESTAMP WITH TIME ZONE NOT NULL,

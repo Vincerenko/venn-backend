@@ -1,5 +1,0 @@
-{"id":"w1","customer_id":"ec41-a","accepted":true}
-{"id":"w2","customer_id":"ec41-a","accepted":true}
-{"id":"late","customer_id":"ec41-a","accepted":true}
-{"id":"late-extra","customer_id":"ec41-a","accepted":false}
-{"id":"w2-next","customer_id":"ec41-a","accepted":true}

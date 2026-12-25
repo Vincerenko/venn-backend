@@ -39,10 +39,10 @@ class FileRunnerTest {
 
     @Test
     void repeatedRunsOfTheProvidedFileGiveTheSameCompleteOutput() throws IOException {
-        List<String> expected = Files.readAllLines(Path.of("data/expected-output.txt"));
+        List<String> expected = Files.readAllLines(Path.of("test-data/expected-output/00-provided.txt"));
 
         for (int run = 1; run <= 2; run++) {
-            run("--app.input=data/input.txt", "--app.output=" + output);
+            run("--app.input=test-data/input/00-provided.txt", "--app.output=" + output);
             assertThat(output).as("run %d", run).content().hasLineCount(999);
             assertThat(Files.readAllLines(output)).as("run %d", run).isEqualTo(expected);
         }

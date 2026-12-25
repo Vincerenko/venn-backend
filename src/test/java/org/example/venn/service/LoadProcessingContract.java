@@ -41,6 +41,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SpringBootTest(properties = "app.processing-enabled=false")
 abstract class LoadProcessingContract {
     private static final String MONDAY = "2026-01-05T12:00:00Z";
+    private static final Path INPUT = Path.of("test-data/input");
+    private static final Path EXPECTED_OUTPUT = Path.of("test-data/expected-output");
 
     @Autowired LoadProcessingService service;
     @Autowired LoadRepository repository;
@@ -191,31 +193,30 @@ abstract class LoadProcessingContract {
         }
     }
 
-    @Test
-    void providedFileProducesTheExpectedOutput() throws Exception {
-        StringWriter output = new StringWriter();
-        try (BufferedReader reader = Files.newBufferedReader(Path.of("data/input.txt"))) {
-            processor.process(reader, output);
-        }
-        assertThat(output.toString().lines())
-                .containsExactlyElementsOf(Files.readAllLines(Path.of("data/expected-output.txt")));
-    }
-
+    /** Every file in test-data/input, including the one provided with the task. */
     @ParameterizedTest(name = "{0}")
-    @MethodSource("edgeCaseFiles")
-    void edgeCaseFileProducesTheExpectedOutput(String name) throws Exception {
-        Path directory = Path.of("data/edge-cases");
+    @MethodSource("inputFiles")
+    void inputFileProducesTheExpectedOutput(String name) throws Exception {
         StringWriter output = new StringWriter();
-        try (BufferedReader reader = Files.newBufferedReader(directory.resolve(name))) {
+        try (BufferedReader reader = Files.newBufferedReader(INPUT.resolve(name))) {
             processor.process(reader, output);
         }
         assertThat(output.toString().lines())
-                .containsExactlyElementsOf(Files.readAllLines(directory.resolve("expected").resolve(name)));
+                .containsExactlyElementsOf(Files.readAllLines(EXPECTED_OUTPUT.resolve(name)));
     }
 
-    static List<String> edgeCaseFiles() throws IOException {
-        try (Stream<Path> files = Files.list(Path.of("data/edge-cases"))) {
-            return files.filter(Files::isRegularFile).map(file -> file.getFileName().toString())
+    @Test
+    void everyInputFileHasAnExpectedOutputAndTheOtherWayRound() throws IOException {
+        assertThat(fileNames(EXPECTED_OUTPUT)).isEqualTo(fileNames(INPUT));
+    }
+
+    static List<String> inputFiles() throws IOException {
+        return fileNames(INPUT);
+    }
+
+    private static List<String> fileNames(Path directory) throws IOException {
+        try (Stream<Path> files = Files.list(directory)) {
+            return files.map(file -> file.getFileName().toString())
                     .filter(name -> name.endsWith(".txt")).sorted().toList();
         }
     }

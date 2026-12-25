@@ -1,7 +1,0 @@
-{"time":"2024-05-09T10:00:00Z","load_amount":"$3000.00","customer_id":"ec25-a","id":"1"}
-  { "id" : "2", "customer_id" : "ec25-a", "load_amount" : "$2000.00", "time" : "2024-05-09T10:00:00Z", "extra" : {"a":[1]} }  
-{"id":3,"customer_id":"ec25-a","load_amount":"$0.01","time":"2024-05-09T10:00:00Z"}
-{"id":"3","customer_id":"ec25-a","load_amount":"$0.01","time":"2024-05-10T10:00:00Z"}
-{"id":"4","customer_id":"ec25-a","load_amount":100.00,"time":"2024-05-10T10:00:00Z"}
-{"id":"5","customer_id":"ec25-a","load_amount":"$1.00","time":1715335200}
-{"ID":"6","customer_id":"ec25-a","load_amount":"$1.00","time":"2024-05-10T10:00:00Z"}

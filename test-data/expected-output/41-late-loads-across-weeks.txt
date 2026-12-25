@@ -1,0 +1,16 @@
+{"id":"w1-5","customer_id":"ec41-a","accepted":true}
+{"id":"w1-6","customer_id":"ec41-a","accepted":true}
+{"id":"w1-7","customer_id":"ec41-a","accepted":true}
+{"id":"w2-12","customer_id":"ec41-a","accepted":true}
+{"id":"late","customer_id":"ec41-a","accepted":true}
+{"id":"late-extra","customer_id":"ec41-a","accepted":false}
+{"id":"w2-13","customer_id":"ec41-a","accepted":true}
+{"id":"w2-14","customer_id":"ec41-a","accepted":true}
+{"id":"w2-15","customer_id":"ec41-a","accepted":true}
+{"id":"w1-5","customer_id":"ec41-b","accepted":true}
+{"id":"w2-12","customer_id":"ec41-b","accepted":true}
+{"id":"w2-13","customer_id":"ec41-b","accepted":true}
+{"id":"w2-14","customer_id":"ec41-b","accepted":true}
+{"id":"w2-15","customer_id":"ec41-b","accepted":true}
+{"id":"late","customer_id":"ec41-b","accepted":true}
+{"id":"w2-extra","customer_id":"ec41-b","accepted":false}

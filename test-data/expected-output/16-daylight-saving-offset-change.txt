@@ -1,0 +1,5 @@
+{"id":"ec16-001","customer_id":"ec16-a","accepted":true}
+{"id":"ec16-002","customer_id":"ec16-a","accepted":true}
+{"id":"ec16-003","customer_id":"ec16-a","accepted":true}
+{"id":"ec16-004","customer_id":"ec16-a","accepted":false}
+{"id":"ec16-005","customer_id":"ec16-a","accepted":true}

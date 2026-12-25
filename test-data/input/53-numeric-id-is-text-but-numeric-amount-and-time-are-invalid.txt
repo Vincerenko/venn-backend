@@ -1,0 +1,5 @@
+{"id":3,"customer_id":53,"load_amount":"$5000.00","time":"2024-05-09T10:00:00Z"}
+{"id":"3","customer_id":"53","load_amount":"$1.00","time":"2024-05-10T10:00:00Z"}
+{"id":"4","customer_id":"53","load_amount":100.00,"time":"2024-05-10T10:00:00Z"}
+{"id":"5","customer_id":"53","load_amount":"$1.00","time":1715335200}
+{"id":"6","customer_id":"53","load_amount":"$0.01","time":"2024-05-09T10:00:01Z"}

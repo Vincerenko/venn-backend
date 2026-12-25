@@ -1,3 +1,0 @@
-{"id":"ec09-001","customer_id":"ec09-a","accepted":true}
-{"id":"ec09-002","customer_id":"ec09-a","accepted":true}
-{"id":"ec09-003","customer_id":"ec09-a","accepted":false}

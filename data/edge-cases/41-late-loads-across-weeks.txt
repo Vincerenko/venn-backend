@@ -1,5 +1,0 @@
-{"id":"w1","customer_id":"ec41-a","load_amount":"$5000.00","time":"2026-01-05T12:00:00Z"}
-{"id":"w2","customer_id":"ec41-a","load_amount":"$5000.00","time":"2026-01-12T12:00:00Z"}
-{"id":"late","customer_id":"ec41-a","load_amount":"$5000.00","time":"2026-01-11T12:00:00Z"}
-{"id":"late-extra","customer_id":"ec41-a","load_amount":"$0.01","time":"2026-01-11T12:00:01Z"}
-{"id":"w2-next","customer_id":"ec41-a","load_amount":"$5000.00","time":"2026-01-13T12:00:00Z"}

@@ -1,0 +1,2 @@
+{"id":"3","customer_id":"53","accepted":true}
+{"id":"6","customer_id":"53","accepted":false}

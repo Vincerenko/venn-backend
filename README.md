@@ -10,10 +10,10 @@ Only Java 21 is needed. The database runs in memory.
 ./gradlew bootRun --args='--app.output=actual-output.txt'
 ```
 
-This processes `data/input.txt`. Compare the result with the expected output (the provided file has Windows line endings):
+This processes the file provided with the task, `test-data/input/00-provided.txt`. Compare the result with the expected output (the provided file has Windows line endings):
 
 ```bash
-diff --strip-trailing-cr data/expected-output.txt actual-output.txt && echo OK
+diff --strip-trailing-cr test-data/expected-output/00-provided.txt actual-output.txt && echo OK
 ```
 
 To run it as a JAR with your own files:
@@ -34,8 +34,17 @@ Without `--app.output`, responses go to standard output. Logs always go to stand
 | Loads per day | 3 | `app.limits.daily-count` |
 
 - Days are in UTC and weeks start on Monday.
-- Only accepted loads count toward the limits. The provided output confirms this for amounts. For the number of loads it is an assumption, because the task says loads "performed".
 - A load ID is unique per customer. A repeated ID gets no response, even if the first attempt was declined.
+
+### Assumptions
+
+The task does not settle these points, so they are choices made here:
+
+- **Only accepted loads count toward the limits.** The provided output confirms this for amounts. For the 3 loads per day it is an assumption, because the task says loads "performed".
+- **Invalid lines get no response**, including loads of `$0.00`. They are logged and skipped, and their ID can be used again.
+- **A numeric `id` or `customer_id` is read as text**, so `3` and `"3"` are the same ID. `load_amount` and `time` must be strings in the documented format.
+- **`24:00:00` is accepted as midnight of the next day.** Java's ISO 8601 parser allows it, although RFC 3339 does not.
+- **Late loads are checked against their own day and week.** The task says input is in chronological order, so this only defines what happens if that is ever not true.
 
 ## How it works
 
@@ -101,13 +110,12 @@ Loads seen in an earlier run are duplicates and get no new response. For that re
 - In the provided file every decline is caused by the daily amount. The weekly limit and the daily count are never reached, so they have their own tests.
 - Unit tests cover validation, limits, configuration and JSON handling.
 - The same behaviour tests, including concurrent loads, run on H2 and on PostgreSQL through Testcontainers. The PostgreSQL tests are skipped if Docker is not running.
-- `data/edge-cases` holds small input files, with the expected responses in `data/edge-cases/expected`. To add a case, add a pair of files; the tests pick it up.
+- Every file in `test-data/input` is processed on both databases and compared with the file of the same name in `test-data/edge-cases/expected-output`. `00-provided.txt` is the pair provided with the task. To add a case, add a pair of files; the tests pick it up and fail if one of the two is missing.
 - Random loads are compared with a simple in-memory model, which also reaches the limits that the provided file does not.
 - End-to-end tests start the application with real files and compare the result with the provided output.
 
 ## Known limitations
 
 - If the process is killed after a decision is saved but before its response is written, that response is missing from the output. The decision is still in `load_attempt`. A service would solve this with a transactional outbox.
-- Input is expected in chronological order, as the task states. Late loads are checked against their own day and week.
 - Stored timestamps are truncated to microseconds so database rounding cannot move a load into the next day.
 - Appending to an output file without a final newline inserts a line separator before new responses.

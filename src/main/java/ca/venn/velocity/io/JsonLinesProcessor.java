@@ -1,10 +1,9 @@
 package ca.venn.velocity.io;
 
-import ca.venn.velocity.model.LoadRequest;
-import ca.venn.velocity.model.LoadResponse;
-import ca.venn.velocity.service.InvalidLoadException;
-import ca.venn.velocity.service.LoadProcessingService;
-import ca.venn.velocity.util.UnicodeText;
+import ca.venn.velocity.model.request.FundLoadRequest;
+import ca.venn.velocity.model.response.FundLoadResponse;
+import ca.venn.velocity.service.FundLoadProcessingService;
+import ca.venn.velocity.service.exceptions.InvalidFundLoadException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -23,23 +22,21 @@ public class JsonLinesProcessor {
     private static final Logger log = LoggerFactory.getLogger(JsonLinesProcessor.class);
     // Windows editors may add this to the start of a UTF-8 file.
     private static final String BYTE_ORDER_MARK = "\uFEFF";
-    // A valid load is far shorter. Parsing a number with millions of digits takes minutes.
-    private static final int MAX_LINE_LENGTH = 16_384;
 
     private final JsonMapper jsonMapper;
-    private final LoadProcessingService loadProcessingService;
+    private final FundLoadProcessingService fundLoadProcessingService;
 
-    public JsonLinesProcessor(JsonMapper jsonMapper, LoadProcessingService loadProcessingService) {
+    public JsonLinesProcessor(JsonMapper jsonMapper, FundLoadProcessingService fundLoadProcessingService) {
         this.jsonMapper = jsonMapper;
-        this.loadProcessingService = loadProcessingService;
+        this.fundLoadProcessingService = fundLoadProcessingService;
     }
 
     /**
      * Writes one response per decided load. Malformed lines are logged and skipped;
      * any other failure, such as a lost database connection, stops processing.
      */
-    public ProcessingSummary process(BufferedReader loadReader, Writer responseWriter) throws IOException {
-        Map<LineOutcome, Long> outcomeCounts = new EnumMap<>(LineOutcome.class);
+    public ProcessingSummary processInputLines(BufferedReader loadReader, Writer responseWriter) throws IOException {
+        Map<InputLineOutcome, Long> outcomeCounts = new EnumMap<>(InputLineOutcome.class);
         long lineNumber = 0;
         String line;
         while ((line = loadReader.readLine()) != null) {
@@ -53,47 +50,44 @@ public class JsonLinesProcessor {
         return summary;
     }
 
-    private LineOutcome processLine(String line, long lineNumber, Writer responseWriter) throws IOException {
+    private InputLineOutcome processLine(String line, long lineNumber, Writer responseWriter) throws IOException {
         try {
-            requireAllowedLength(line);
             if (line.isBlank()) {
-                return LineOutcome.BLANK;
+                return InputLineOutcome.BLANK;
             }
-            Optional<LoadResponse> response = loadProcessingService.process(parseLoadRequest(line));
-            if (response.isPresent()) {
-                writeResponse(response.get(), responseWriter);
+            Optional<FundLoadResponse> response = fundLoadProcessingService.processFundLoad(parseLoadRequest(line));
+            if (response.isEmpty()) {
+                return InputLineOutcome.DUPLICATE;
             }
-            return response.map(LineOutcome::of).orElse(LineOutcome.DUPLICATE);
-        } catch (InvalidLoadException e) {
+            writeResponse(response.get(), lineNumber, responseWriter);
+            return response.get().accepted() ? InputLineOutcome.ACCEPTED : InputLineOutcome.DECLINED;
+        } catch (InvalidFundLoadException e) {
             log.warn("Skipping line {}: {}", lineNumber, e.getMessage());
-            return LineOutcome.INVALID;
+            return InputLineOutcome.INVALID;
         } catch (RuntimeException e) {
             throw new IllegalStateException("Failed to process input line " + lineNumber, e);
         }
     }
 
-    private LoadRequest parseLoadRequest(String line) {
-        if (UnicodeText.hasUnpairedSurrogate(line)) {
-            throw new InvalidLoadException("not valid UTF-8");
-        }
+    private FundLoadRequest parseLoadRequest(String line) {
         try {
-            return jsonMapper.readValue(line, LoadRequest.class);
+            return jsonMapper.readValue(line, FundLoadRequest.class);
         } catch (JacksonException e) {
             // The parser's message can quote the input, which may hold sensitive data.
             Object errorColumn = e.getLocation() == null ? "unknown" : e.getLocation().getColumnNr();
-            throw new InvalidLoadException("not a valid load JSON, see column " + errorColumn, e);
+            throw new InvalidFundLoadException("not a valid load JSON, see column " + errorColumn, e);
         }
     }
 
-    private void writeResponse(LoadResponse response, Writer responseWriter) throws IOException {
-        responseWriter.write(jsonMapper.writeValueAsString(response));
-        responseWriter.write('\n');
-        responseWriter.flush();
-    }
-
-    private static void requireAllowedLength(String line) {
-        if (line.length() > MAX_LINE_LENGTH) {
-            throw new InvalidLoadException("longer than " + MAX_LINE_LENGTH + " characters");
+    private void writeResponse(FundLoadResponse response, long lineNumber, Writer responseWriter)
+            throws IOException {
+        String json = jsonMapper.writeValueAsString(response);
+        try {
+            responseWriter.write(json);
+            responseWriter.write('\n');
+            responseWriter.flush();
+        } catch (IOException e) {
+            throw new IOException("Failed to write the response for input line " + lineNumber, e);
         }
     }
 

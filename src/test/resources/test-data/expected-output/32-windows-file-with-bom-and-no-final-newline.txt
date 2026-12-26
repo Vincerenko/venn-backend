@@ -1,2 +1,2 @@
-{"id":"1","customer_id":"ec32-a","accepted":true}
-{"id":"2","customer_id":"ec32-a","accepted":false}
+{"id":"1","customer_id":"321","accepted":true}
+{"id":"2","customer_id":"321","accepted":false}

@@ -1,4 +1,0 @@
-{"id":"leap","customer_id":"ec48-a","load_amount":"$5000.00","time":"2000-02-29T12:00:00Z"}
-{"id":"before","customer_id":"ec48-a","load_amount":"$5000.00","time":"2100-02-28T12:00:00Z"}
-{"id":"invalid","customer_id":"ec48-a","load_amount":"$1.00","time":"2100-02-29T12:00:00Z"}
-{"id":"after","customer_id":"ec48-a","load_amount":"$5000.00","time":"2100-03-01T12:00:00Z"}

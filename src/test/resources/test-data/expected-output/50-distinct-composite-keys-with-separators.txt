@@ -1,2 +1,0 @@
-{"id":"c","customer_id":"ec50-a:b","accepted":true}
-{"id":"b:c","customer_id":"ec50-a","accepted":true}

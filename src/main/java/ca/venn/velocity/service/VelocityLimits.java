@@ -1,13 +1,14 @@
 package ca.venn.velocity.service;
 
 import ca.venn.velocity.config.LimitProperties;
-import ca.venn.velocity.model.Decision;
 import ca.venn.velocity.model.DeclineReason;
-import ca.venn.velocity.model.Usage;
+import ca.venn.velocity.model.LimitCheckResult;
+import ca.venn.velocity.model.database.Usage;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.function.BiPredicate;
 
 @Component
 public class VelocityLimits {
@@ -23,23 +24,27 @@ public class VelocityLimits {
                         (amount, currentUsage) -> currentUsage.dailyCount() >= maxDailyCount),
                 new VelocityRule(DeclineReason.DAILY_AMOUNT_EXCEEDED,
                         (amount, currentUsage) ->
-                                exceeds(maxDailyAmount, currentUsage.dailyAmount(), amount)),
+                                wouldExceedLimit(maxDailyAmount, currentUsage.dailyAmount(), amount)),
                 new VelocityRule(DeclineReason.WEEKLY_AMOUNT_EXCEEDED,
                         (amount, currentUsage) ->
-                                exceeds(maxWeeklyAmount, currentUsage.weeklyAmount(), amount)));
+                                wouldExceedLimit(maxWeeklyAmount, currentUsage.weeklyAmount(), amount)));
     }
 
     /** Declines the load with the first limit it would break, or accepts it. */
-    public Decision decide(BigDecimal amount, Usage currentUsage) {
+    public LimitCheckResult checkLimits(BigDecimal amount, Usage currentUsage) {
         return velocityRules.stream()
-                .filter(rule -> rule.isBrokenBy(amount, currentUsage))
+                .filter(rule -> rule.brokenWhen().test(amount, currentUsage))
                 .map(VelocityRule::reason)
                 .findFirst()
-                .map(Decision::decline)
-                .orElseGet(Decision::accept);
+                .map(LimitCheckResult::decline)
+                .orElseGet(LimitCheckResult::accept);
     }
 
-    private static boolean exceeds(BigDecimal limit, BigDecimal used, BigDecimal amount) {
+    private static boolean wouldExceedLimit(BigDecimal limit, BigDecimal used, BigDecimal amount) {
         return used.add(amount).compareTo(limit) > 0;
+    }
+
+    /** One velocity limit: when it is broken, the load is declined for the given reason. */
+    private record VelocityRule(DeclineReason reason, BiPredicate<BigDecimal, Usage> brokenWhen) {
     }
 }

@@ -1,4 +1,0 @@
-{"id":"c","customer_id":"ec50-a:b","load_amount":"$5000.00","time":"2026-01-05T12:00:00Z"}
-{"id":"b:c","customer_id":"ec50-a","load_amount":"$5000.00","time":"2026-01-05T12:00:00Z"}
-{"id":"c","customer_id":"ec50-a:b","load_amount":"$1.00","time":"2026-01-05T12:00:00Z"}
-{"id":"b:c","customer_id":"ec50-a","load_amount":"$1.00","time":"2026-01-05T12:00:00Z"}

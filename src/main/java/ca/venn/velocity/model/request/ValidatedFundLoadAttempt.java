@@ -1,4 +1,4 @@
-package ca.venn.velocity.model;
+package ca.venn.velocity.model.request;
 
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
@@ -10,9 +10,10 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.Currency;
 
 /** A well-formed load. Its day and week are derived, so they always match its time. */
-public record ValidatedLoad(LoadKey key, BigDecimal amount, Currency currency, Instant attemptedAt) {
+public record ValidatedFundLoadAttempt(
+        FundLoadAttemptKey key, BigDecimal amount, Currency currency, Instant attemptedAt) {
 
-    public ValidatedLoad {
+    public ValidatedFundLoadAttempt {
         // The database keeps microseconds. Truncate, because rounding could move a load into the next day.
         attemptedAt = attemptedAt.truncatedTo(ChronoUnit.MICROS);
     }

@@ -1,1 +1,0 @@
-{"id":"😀","customer_id":"ec24-a","accepted":true}

@@ -1,8 +1,8 @@
 package ca.venn.velocity.repository;
 
-import ca.venn.velocity.model.Decision;
-import ca.venn.velocity.model.Usage;
-import ca.venn.velocity.model.ValidatedLoad;
+import ca.venn.velocity.model.LimitCheckResult;
+import ca.venn.velocity.model.database.Usage;
+import ca.venn.velocity.model.request.ValidatedFundLoadAttempt;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -14,10 +14,10 @@ import java.util.Optional;
 
 /** A customerRowId is the numeric key of a customer row, not the customer ID from the input. */
 @Repository
-public class LoadRepository {
+public class FundLoadRepository {
     private final JdbcTemplate jdbcTemplate;
 
-    public LoadRepository(JdbcTemplate jdbcTemplate) {
+    public FundLoadRepository(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -42,7 +42,7 @@ public class LoadRepository {
     }
 
     /** Sums accepted loads only. The load's day always falls within its week. */
-    public Usage findUsage(long customerRowId, ValidatedLoad load) {
+    public Usage findUsage(long customerRowId, ValidatedFundLoadAttempt load) {
         OffsetDateTime dayStart = startOf(load.loadDay());
         OffsetDateTime nextDayStart = startOf(load.loadDay().plusDays(1));
         OffsetDateTime weekStart = startOf(load.weekStart());
@@ -62,7 +62,7 @@ public class LoadRepository {
                 dayStart, nextDayStart, dayStart, nextDayStart, customerRowId, weekStart, nextWeekStart);
     }
 
-    public void save(long customerRowId, ValidatedLoad load, Decision decision) {
+    public void save(long customerRowId, ValidatedFundLoadAttempt load, LimitCheckResult decision) {
         jdbcTemplate.update("""
                 INSERT INTO load_attempt (customer_ref, load_id, amount, currency, attempted_at,
                                           accepted, decline_reason)

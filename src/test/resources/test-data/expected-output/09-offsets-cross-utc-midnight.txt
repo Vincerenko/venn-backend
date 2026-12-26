@@ -1,4 +1,4 @@
-{"id":"ec09-001","customer_id":"ec09-a","accepted":true}
-{"id":"ec09-002","customer_id":"ec09-a","accepted":false}
-{"id":"ec09-003","customer_id":"ec09-a","accepted":true}
-{"id":"ec09-004","customer_id":"ec09-a","accepted":false}
+{"id":"09001","customer_id":"091","accepted":true}
+{"id":"09002","customer_id":"091","accepted":false}
+{"id":"09003","customer_id":"091","accepted":true}
+{"id":"09004","customer_id":"091","accepted":false}

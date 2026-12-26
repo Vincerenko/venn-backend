@@ -1,4 +1,4 @@
-package ca.venn.velocity.model;
+package ca.venn.velocity.model.database;
 
 import java.math.BigDecimal;
 

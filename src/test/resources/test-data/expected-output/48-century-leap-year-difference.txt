@@ -1,3 +1,0 @@
-{"id":"leap","customer_id":"ec48-a","accepted":true}
-{"id":"before","customer_id":"ec48-a","accepted":true}
-{"id":"after","customer_id":"ec48-a","accepted":true}

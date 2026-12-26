@@ -1,4 +1,0 @@
-{"id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","customer_id":"ec37-a","load_amount":"$1.00","time":"2026-01-05T12:00:00Z"}
-{"id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","customer_id":"ec37-a","load_amount":"$1.00","time":"2026-01-05T12:00:00Z"}
-{"id":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀xx","customer_id":"ec37-a","load_amount":"$1.00","time":"2026-01-05T12:00:00Z"}
-{"id":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀xxx","customer_id":"ec37-a","load_amount":"$1.00","time":"2026-01-05T12:00:00Z"}

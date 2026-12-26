@@ -1,4 +1,0 @@
-{"id":"a�b","customer_id":"ec38-a","load_amount":"$1000.00","time":"2026-01-05T12:00:00Z"}
-{"id":"a\ufffdb","customer_id":"ec38-a","load_amount":"$1000.00","time":"2026-01-05T12:00:00Z"}
-{"id":"a?b","customer_id":"ec38-a","load_amount":"$1000.00","time":"2026-01-05T12:00:00Z"}
-{"id":"other","customer_id":"ec38-a","load_amount":"$1000.00","time":"2026-01-05T12:00:00Z"}

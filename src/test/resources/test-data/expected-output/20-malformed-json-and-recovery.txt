@@ -1,2 +1,2 @@
-{"id":"ec20-001","customer_id":"ec20-a","accepted":true}
-{"id":"ec20-002","customer_id":"ec20-a","accepted":true}
+{"id":"20001","customer_id":"201","accepted":true}
+{"id":"20002","customer_id":"201","accepted":true}

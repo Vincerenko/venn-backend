@@ -4,10 +4,10 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class LoadPropertiesTest {
+class FundLoadPropertiesTest {
     @Test
     void currencyIsRequired() {
-        assertThatThrownBy(() -> new LoadProperties(null))
+        assertThatThrownBy(() -> new FundLoadProperties(null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("app.currency is required");
     }

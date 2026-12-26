@@ -1,2 +1,2 @@
-{"id":"min","customer_id":"ec35-a","accepted":true}
-{"id":"last","customer_id":"ec35-a","accepted":true}
+{"id":"35002","customer_id":"351","accepted":true}
+{"id":"35003","customer_id":"351","accepted":true}

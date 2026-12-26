@@ -1,3 +1,3 @@
-{"id":"declined","customer_id":"ec42-a","accepted":false}
-{"id":"new","customer_id":"ec42-a","accepted":true}
-{"id":"declined","customer_id":"ec42-b","accepted":true}
+{"id":"42901","customer_id":"421","accepted":false}
+{"id":"42903","customer_id":"421","accepted":true}
+{"id":"42901","customer_id":"422","accepted":true}

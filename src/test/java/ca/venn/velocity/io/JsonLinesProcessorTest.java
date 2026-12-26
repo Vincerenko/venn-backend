@@ -1,9 +1,9 @@
 package ca.venn.velocity.io;
 
-import ca.venn.velocity.model.LoadRequest;
-import ca.venn.velocity.model.LoadResponse;
-import ca.venn.velocity.service.InvalidLoadException;
-import ca.venn.velocity.service.LoadProcessingService;
+import ca.venn.velocity.model.request.FundLoadRequest;
+import ca.venn.velocity.model.response.FundLoadResponse;
+import ca.venn.velocity.service.FundLoadProcessingService;
+import ca.venn.velocity.service.exceptions.InvalidFundLoadException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -32,29 +32,31 @@ class JsonLinesProcessorTest {
             {"id":"1","customer_id":"c","load_amount":"$1.00","time":"2026-01-05T12:00:00Z"}""";
     private static final String RESPONSE = "{\"id\":\"1\",\"customer_id\":\"c\",\"accepted\":true}\n";
 
-    private final LoadProcessingService loadProcessingService = mock();
+    private final FundLoadProcessingService fundLoadProcessingService = mock();
     private final JsonLinesProcessor jsonLinesProcessor =
-            new JsonLinesProcessor(JsonMapper.builder().build(), loadProcessingService);
+            new JsonLinesProcessor(JsonMapper.builder().build(), fundLoadProcessingService);
     private final StringWriter writtenResponses = new StringWriter();
 
     @BeforeEach
     void acceptEverything() {
-        when(loadProcessingService.process(any())).thenReturn(Optional.of(new LoadResponse("1", "c", true)));
+        when(fundLoadProcessingService.processFundLoad(any()))
+                .thenReturn(Optional.of(new FundLoadResponse("1", "c", true)));
     }
 
     @Test
     void mapsRequestAndResponseFields() throws IOException {
         process(VALID);
 
-        verify(loadProcessingService).process(new LoadRequest("1", "c", "$1.00", "2026-01-05T12:00:00Z", null));
+        verify(fundLoadProcessingService)
+                .processFundLoad(new FundLoadRequest("1", "c", "$1.00", "2026-01-05T12:00:00Z", null));
         assertThat(writtenResponses).hasToString(RESPONSE);
     }
 
     @Test
     void countsEveryOutcomeAndWritesNothingForDuplicates() throws IOException {
-        when(loadProcessingService.process(any()))
-                .thenReturn(Optional.of(new LoadResponse("1", "c", true)))
-                .thenReturn(Optional.of(new LoadResponse("2", "c", false)))
+        when(fundLoadProcessingService.processFundLoad(any()))
+                .thenReturn(Optional.of(new FundLoadResponse("1", "c", true)))
+                .thenReturn(Optional.of(new FundLoadResponse("2", "c", false)))
                 .thenReturn(Optional.empty());
 
         ProcessingSummary summary = process(VALID + "\n" + VALID + "\n" + VALID + "\n{bad");
@@ -73,25 +75,10 @@ class JsonLinesProcessorTest {
     }
 
     @Test
-    void skipsOverlongLineWithoutParsingIt() throws IOException {
-        String huge = VALID.replace("$1.00", "$" + "9".repeat(3_000_000) + ".00");
-
-        assertThat(process(huge + "\n" + VALID)).isEqualTo(new ProcessingSummary(1, 0, 0, 1));
-        verify(loadProcessingService, times(1)).process(any());
-    }
-
-    @Test
-    void acceptsLineOfExactlyTheMaximumLength() throws IOException {
-        String longest = VALID + " ".repeat(16_384 - VALID.length());
-
-        assertThat(process(longest)).isEqualTo(new ProcessingSummary(1, 0, 0, 0));
-        assertThat(process(longest + " ")).isEqualTo(new ProcessingSummary(0, 0, 0, 1));
-    }
-
-    @Test
     void skipsInvalidLoadAndContinues() throws IOException {
-        when(loadProcessingService.process(any())).thenThrow(new InvalidLoadException("time is required"))
-                .thenReturn(Optional.of(new LoadResponse("1", "c", true)));
+        when(fundLoadProcessingService.processFundLoad(any()))
+                .thenThrow(new InvalidFundLoadException("time is required"))
+                .thenReturn(Optional.of(new FundLoadResponse("1", "c", true)));
 
         assertThat(process(VALID + "\n" + VALID)).isEqualTo(new ProcessingSummary(1, 0, 0, 1));
         assertThat(writtenResponses).hasToString(RESPONSE);
@@ -101,44 +88,50 @@ class JsonLinesProcessorTest {
     void handlesEmptyInputBlankLinesAndWindowsLineEndings() throws IOException {
         assertThat(process("")).isEqualTo(new ProcessingSummary(0, 0, 0, 0));
         assertThat(process("\n  \r\n")).isEqualTo(new ProcessingSummary(0, 0, 0, 0));
-        verifyNoInteractions(loadProcessingService);
+        verifyNoInteractions(fundLoadProcessingService);
         assertThat(process(VALID + "\r\n" + VALID)).isEqualTo(new ProcessingSummary(2, 0, 0, 0));
     }
 
     @Test
     void stopsOnInfrastructureFailureWithTheLineNumberAndKeepsEarlierOutput() {
-        when(loadProcessingService.process(any())).thenReturn(Optional.of(new LoadResponse("1", "c", true)))
+        when(fundLoadProcessingService.processFundLoad(any()))
+                .thenReturn(Optional.of(new FundLoadResponse("1", "c", true)))
                 .thenThrow(new DataAccessResourceFailureException("database is down"));
 
         assertThatThrownBy(() -> process(VALID + "\n" + VALID + "\n" + VALID))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("line 2")
                 .hasCauseInstanceOf(DataAccessResourceFailureException.class);
-        verify(loadProcessingService, times(2)).process(any());
+        verify(fundLoadProcessingService, times(2)).processFundLoad(any());
         assertThat(writtenResponses).hasToString(RESPONSE);
     }
 
     @Test
     void stopsWhenOutputCannotBeWritten() {
         Writer broken = new Writer() {
-            @Override public void write(char[] buffer, int offset, int length) throws IOException {
+            @Override
+            public void write(char[] buffer, int offset, int length) throws IOException {
                 throw new IOException("disk full");
             }
 
-            @Override public void flush() {
+            @Override
+            public void flush() {
             }
 
-            @Override public void close() {
+            @Override
+            public void close() {
             }
         };
 
-        assertThatThrownBy(() -> jsonLinesProcessor.process(
+        assertThatThrownBy(() -> jsonLinesProcessor.processInputLines(
                 new BufferedReader(new StringReader(VALID + "\n" + VALID)), broken))
-                .isInstanceOf(IOException.class).hasMessage("disk full");
-        verify(loadProcessingService, times(1)).process(any());
+                .isInstanceOf(IOException.class)
+                .hasMessage("Failed to write the response for input line 1")
+                .hasRootCauseMessage("disk full");
+        verify(fundLoadProcessingService, times(1)).processFundLoad(any());
     }
 
     private ProcessingSummary process(String input) throws IOException {
-        return jsonLinesProcessor.process(new BufferedReader(new StringReader(input)), writtenResponses);
+        return jsonLinesProcessor.processInputLines(new BufferedReader(new StringReader(input)), writtenResponses);
     }
 }

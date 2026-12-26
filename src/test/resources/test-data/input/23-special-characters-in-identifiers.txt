@@ -1,6 +1,0 @@
-{"id":"'; DROP TABLE load_attempt; --","customer_id":"ec23-a","load_amount":"$2500.00","time":"2024-05-08T10:00:00Z"}
-{"id":"quote\"back\\slash","customer_id":"ec23-a","load_amount":"$2500.00","time":"2024-05-08T10:00:00Z"}
-{"id":"платёж-😀","customer_id":"ec23-a","load_amount":"$2500.00","time":"2024-05-08T10:00:00Z"}
-{"id":"%","customer_id":"ec23-b","load_amount":"$2500.00","time":"2024-05-08T10:00:00Z"}
-{"id":"_","customer_id":"ec23-b","load_amount":"$2500.00","time":"2024-05-08T10:00:00Z"}
-{"id":"платёж-😀","customer_id":"клиент","load_amount":"$2500.00","time":"2024-05-08T10:00:00Z"}

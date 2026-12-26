@@ -1,7 +1,7 @@
-{"id":"ec02-001","customer_id":"ec02-a","accepted":true}
-{"id":"ec02-002","customer_id":"ec02-a","accepted":true}
-{"id":"ec02-003","customer_id":"ec02-a","accepted":true}
-{"id":"ec02-004","customer_id":"ec02-a","accepted":true}
-{"id":"ec02-005","customer_id":"ec02-a","accepted":false}
-{"id":"ec02-006","customer_id":"ec02-a","accepted":false}
-{"id":"ec02-007","customer_id":"ec02-a","accepted":true}
+{"id":"02001","customer_id":"021","accepted":true}
+{"id":"02002","customer_id":"021","accepted":true}
+{"id":"02003","customer_id":"021","accepted":true}
+{"id":"02004","customer_id":"021","accepted":true}
+{"id":"02005","customer_id":"021","accepted":false}
+{"id":"02006","customer_id":"021","accepted":false}
+{"id":"02007","customer_id":"021","accepted":true}

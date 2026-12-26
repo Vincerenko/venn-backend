@@ -1,2 +1,2 @@
-{"id":"reuse","customer_id":"ec47-a","accepted":false}
-{"id":"other","customer_id":"ec47-a","accepted":true}
+{"id":"47901","customer_id":"471","accepted":false}
+{"id":"47903","customer_id":"471","accepted":true}

@@ -25,6 +25,8 @@ java -jar build/libs/venn-backend-1.0.0.jar --app.input=input.txt --app.output=o
 
 `--app.input` is required. Without `--app.output`, responses go to standard output. Logs always go to standard error.
 
+The output file is written under a temporary name and renamed when the run succeeds, so a failed run leaves the previous file as it was. A run also fails if the file has invalid lines and not a single valid one, which usually means it is the wrong file.
+
 ## Rules
 
 | Limit | Default | Property |
@@ -46,7 +48,8 @@ The task does not settle these points, so they are choices made here:
 - **Only accepted loads count toward the limits.** The provided output confirms this for amounts. For the 3 loads per day it is an assumption, because the task says loads "performed".
 - **Amounts are in Canadian dollars.** A load has only a `$` sign, which several currencies use, and Venn is a Canadian company. `app.currency` changes this.
 - **Only that one currency is accepted.** A load may name it in an optional `currency` field, and any other code makes the line invalid. Amounts in different currencies cannot be added up, and separate limits per currency would let a customer get around them.
-- **IDs have at most 64 characters.** The longest one in the provided file has 5.
+- **IDs are 1 to 64 digits**, as in the provided file, where the longest has 5.
+- **A load time is between 2000-01-01 and now.** The provided file starts on that date, and a load cannot happen in the future.
 - **Invalid lines get no response**, including loads of `$0.00`. They are logged and skipped, and their ID can be used again.
 - **A numeric `id` or `customer_id` is read as text**, so `3` and `"3"` are the same ID. `load_amount` and `time` must be strings in the documented format.
 - **`24:00:00` is accepted as midnight of the next day.** Java's ISO 8601 parser allows it, although RFC 3339 does not.
@@ -55,22 +58,23 @@ The task does not settle these points, so they are choices made here:
 ## How it works
 
 ```
-FileRunner -> JsonLinesProcessor -> LoadProcessingService -> LoadRepository -> database
+FileRunner -> JsonLinesProcessor -> FundLoadProcessingService -> FundLoadRepository -> database
                                     (one transaction, uses
-                                     LoadValidator and VelocityLimits)
+                                     FundLoadValidator and VelocityLimits)
 ```
 
 Each limit is one rule in the list in `VelocityLimits`, so a new limit is a new rule and not another branch. A limit over a new period also needs its total in `Usage`.
 
-`LoadProcessingService` knows nothing about files, so another way of receiving loads, such as an HTTP API, can use the same decisions.
+`FundLoadProcessingService` knows nothing about files, so another way of receiving loads, such as an HTTP API, can use the same decisions.
 
 **Why these choices**
 
 - **Money is a decimal with its currency**: `BigDecimal` in Java and `DECIMAL(19,4)` in the database. There are no rounding errors, and currencies with up to four decimal places fit.
 - **Tables have numeric keys from sequences.** The IDs from the input are stored once, in unique columns, and everything else refers to the short numeric key.
-- **Each load is decided in one transaction that locks the customer's row.** Two simultaneous loads for one customer cannot both use the same remaining limit, and different customers do not wait for each other.
+- **Each load is decided in one transaction that locks the customer's row.** Two simultaneous loads for one customer cannot both use the same remaining limit, and different customers do not wait for each other. The file runner processes one load at a time, so the lock is for callers that run concurrently. The tests cover it.
 - **Usage is calculated from stored loads**, not kept in separate counters that could drift. The day and the week are ranges of the load time, and an index on customer and time keeps the query small.
 - **The database is H2 in memory**, as the task prefers. It needs no setup, and every run starts with an empty history, so running the same file again gives the same output.
+- **`JdbcTemplate` with hand-written SQL**, not Spring Data. There are only a few statements, all in one class, so it shows exactly what runs, including the lock. Spring Data JDBC would add entity records and repository interfaces, `INSERT ... ON CONFLICT DO NOTHING` and the totals would still be SQL, and H2 would need `CASE_INSENSITIVE_IDENTIFIERS=TRUE`.
 - **Flyway creates the tables** from a versioned SQL file. A later change of the schema is a new file, and the same tool works with other databases.
 
 ### Alternatives considered
@@ -100,9 +104,11 @@ Load declined: customer_id=273, id=7528, reason=DAILY_AMOUNT_EXCEEDED, amount=58
 
 | Situation | Behaviour |
 |---|---|
-| Malformed JSON, invalid UTF-8 or invalid field | The line is logged with its number and skipped. It gets no response. |
-| Database or output file failure | Processing stops with the line number where available and exit code 1. |
-| Missing input file or output folder, or input and output are the same file | The application fails before writing anything and names the wrong property. |
+| Malformed JSON or invalid field, including damaged UTF-8 | The line is logged with its number and skipped. It gets no response. |
+| Invalid lines and no valid one | The run fails with exit code 1, and the previous output file is kept. |
+| Database or output file failure | Processing stops with the line number where available and exit code 1. The previous output file is kept. |
+| Standard output cannot be written | Reported after the whole file is processed, with exit code 1. |
+| Input missing or unreadable, output not a file or its folder missing or read-only, or input and output are the same file | The application fails before writing anything and names the wrong property. |
 | Invalid limits, for example a weekly amount below the daily amount | The application does not start and names the wrong property. |
 
 The last log line counts accepted, declined, duplicate and invalid loads.
@@ -111,8 +117,8 @@ The last log line counts accepted, declined, duplicate and invalid loads.
 
 - **SQL injection:** every query uses bound parameters. Test files put SQL into each field.
 - **Ambiguous input:** JSON with a repeated field is rejected, so two systems cannot read different amounts from one line.
-- **Resource exhaustion:** lines over 16,384 characters are skipped before parsing, and JSON nesting is limited.
-- **Logs:** the content of rejected lines is never logged, and IDs cannot contain line breaks or other control characters.
+- **Resource exhaustion:** an amount has at most 15 digits before the point, checked before it is parsed, and JSON nesting, number length and string length are limited by the parser.
+- **Logs:** the content of rejected lines is never logged, and IDs are digits only, so they cannot break a log line.
 - **Supply chain:** the Gradle download is verified by checksum, and the CI job has read-only access.
 
 The application opens no network port.
@@ -132,6 +138,6 @@ The application opens no network port.
 
 ## Known limitations
 
-- History is lost when the process stops. A file that was interrupted must be processed again from the start, which replaces the output file.
+- History is lost when the process stops. A file that was interrupted must be processed again from the start. A process that is killed can leave a `.tmp` file next to the output.
 - Real use needs a database that keeps its data, such as PostgreSQL. That means a different driver and connection settings, and running the tests on that database, because locking differs between databases. The application would also have to keep earlier responses, because loads from an earlier run would be duplicates.
 - Stored timestamps are truncated to microseconds so database rounding cannot move a load into the next day.

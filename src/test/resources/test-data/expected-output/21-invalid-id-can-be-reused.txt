@@ -1,2 +1,2 @@
-{"id":"r1","customer_id":"ec21-a","accepted":true}
-{"id":"r2","customer_id":"ec21-a","accepted":false}
+{"id":"21901","customer_id":"211","accepted":true}
+{"id":"21903","customer_id":"211","accepted":false}

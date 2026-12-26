@@ -2,7 +2,7 @@ package ca.venn.velocity.service;
 
 import ca.venn.velocity.config.LimitProperties;
 import ca.venn.velocity.model.DeclineReason;
-import ca.venn.velocity.model.Usage;
+import ca.venn.velocity.model.database.Usage;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -34,6 +34,6 @@ class VelocityLimitsTest {
                                     BigDecimal weeklyAmount, DeclineReason expected) {
         Usage currentUsage = new Usage(dailyAmount, dailyCount, weeklyAmount);
 
-        assertThat(velocityLimits.decide(amount, currentUsage).declineReason()).isEqualTo(expected);
+        assertThat(velocityLimits.checkLimits(amount, currentUsage).declineReason()).isEqualTo(expected);
     }
 }

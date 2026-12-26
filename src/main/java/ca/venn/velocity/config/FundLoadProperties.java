@@ -8,9 +8,9 @@ import java.util.Currency;
  * @param currency the only accepted currency. Loads show just "$", which several currencies use.
  */
 @ConfigurationProperties("app")
-public record LoadProperties(Currency currency) {
+public record FundLoadProperties(Currency currency) {
 
-    public LoadProperties {
+    public FundLoadProperties {
         if (currency == null) {
             throw new IllegalArgumentException("app.currency is required, for example CAD");
         }

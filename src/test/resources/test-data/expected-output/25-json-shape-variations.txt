@@ -1,3 +1,3 @@
-{"id":"1","customer_id":"ec25-a","accepted":true}
-{"id":"2","customer_id":"ec25-a","accepted":true}
-{"id":"4","customer_id":"ec25-a","accepted":false}
+{"id":"1","customer_id":"251","accepted":true}
+{"id":"2","customer_id":"251","accepted":true}
+{"id":"4","customer_id":"251","accepted":false}

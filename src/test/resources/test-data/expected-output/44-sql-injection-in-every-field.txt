@@ -1,3 +1,2 @@
-{"id":"1'); DELETE FROM load_attempt; --","customer_id":"ec44-a","accepted":true}
-{"id":"2","customer_id":"ec44-a' OR '1'='1","accepted":true}
-{"id":"5","customer_id":"ec44-a","accepted":false}
+{"id":"1","customer_id":"441","accepted":true}
+{"id":"6","customer_id":"441","accepted":false}

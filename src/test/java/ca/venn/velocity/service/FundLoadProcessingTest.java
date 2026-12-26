@@ -2,9 +2,10 @@ package ca.venn.velocity.service;
 
 import ca.venn.velocity.io.FileRunner;
 import ca.venn.velocity.io.JsonLinesProcessor;
-import ca.venn.velocity.model.LoadRequest;
-import ca.venn.velocity.model.LoadResponse;
-import ca.venn.velocity.repository.LoadRepository;
+import ca.venn.velocity.model.request.FundLoadRequest;
+import ca.venn.velocity.model.response.FundLoadResponse;
+import ca.venn.velocity.repository.FundLoadRepository;
+import ca.venn.velocity.service.exceptions.InvalidFundLoadException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -34,6 +35,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -42,18 +44,29 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Runs the real service with the real database. */
 @SpringBootTest(properties = "app.input=not-used")
-class LoadProcessingTest {
+class FundLoadProcessingTest {
     private static final String MONDAY = "2026-01-05T12:00:00Z";
     private static final Path INPUT = Path.of("src/test/resources/test-data/input");
     private static final Path EXPECTED_OUTPUT = Path.of("src/test/resources/test-data/expected-output");
 
     /** Replaced so that starting the context does not process a file. */
-    @MockitoBean FileRunner fileRunner;
-    @Autowired LoadProcessingService loadProcessingService;
-    @Autowired LoadRepository loadRepository;
-    @Autowired JsonLinesProcessor jsonLinesProcessor;
-    @Autowired JdbcTemplate jdbcTemplate;
-    @Autowired TransactionTemplate transactionTemplate;
+    @MockitoBean
+    FileRunner fileRunner;
+
+    @Autowired
+    FundLoadProcessingService fundLoadProcessingService;
+
+    @Autowired
+    FundLoadRepository fundLoadRepository;
+
+    @Autowired
+    JsonLinesProcessor jsonLinesProcessor;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    TransactionTemplate transactionTemplate;
 
     @BeforeEach
     void clearHistory() {
@@ -63,35 +76,35 @@ class LoadProcessingTest {
 
     @Test
     void dailyAmountAllowsExactlyTheLimitAndIgnoresDeclinedLoads() {
-        assertThat(accepted("1", "c", "$3000.00", MONDAY)).isTrue();
-        assertThat(accepted("2", "c", "$3000.00", MONDAY)).isFalse();
-        assertThat(accepted("3", "c", "$2000.00", MONDAY)).isTrue();
-        assertThat(accepted("4", "c", "$0.01", MONDAY)).isFalse();
+        assertThat(accepted("1", "100", "$3000.00", MONDAY)).isTrue();
+        assertThat(accepted("2", "100", "$3000.00", MONDAY)).isFalse();
+        assertThat(accepted("3", "100", "$2000.00", MONDAY)).isTrue();
+        assertThat(accepted("4", "100", "$0.01", MONDAY)).isFalse();
     }
 
     @Test
     void fourthLoadOfTheDayIsDeclined() {
-        assertThat(accepted("0", "c", "$6000.00", MONDAY)).isFalse();
-        assertThat(accepted("1", "c", "$400.00", MONDAY)).isTrue();
-        assertThat(accepted("2", "c", "$400.00", MONDAY)).isTrue();
-        assertThat(accepted("3", "c", "$400.00", MONDAY)).isTrue();
-        assertThat(accepted("4", "c", "$400.00", MONDAY)).isFalse();
+        assertThat(accepted("0", "100", "$6000.00", MONDAY)).isFalse();
+        assertThat(accepted("1", "100", "$400.00", MONDAY)).isTrue();
+        assertThat(accepted("2", "100", "$400.00", MONDAY)).isTrue();
+        assertThat(accepted("3", "100", "$400.00", MONDAY)).isTrue();
+        assertThat(accepted("4", "100", "$400.00", MONDAY)).isFalse();
     }
 
     @Test
     void dailyLimitsResetAtMidnightUtc() {
-        assertThat(accepted("1", "c", "$5000.00", "2026-01-05T23:59:59Z")).isTrue();
-        assertThat(accepted("2", "c", "$1.00", "2026-01-05T23:59:59.999Z")).isFalse();
-        assertThat(accepted("3", "c", "$5000.00", "2026-01-06T00:00:00Z")).isTrue();
+        assertThat(accepted("1", "100", "$5000.00", "2026-01-05T23:59:59Z")).isTrue();
+        assertThat(accepted("2", "100", "$1.00", "2026-01-05T23:59:59.999Z")).isFalse();
+        assertThat(accepted("3", "100", "$5000.00", "2026-01-06T00:00:00Z")).isTrue();
     }
 
     @Test
     void storedTimestampDoesNotRoundIntoTheNextDay() {
-        assertThat(accepted("sun", "c", "$5000.00", "2026-01-11T23:59:59.999999999Z")).isTrue();
-        assertThat(accepted("mon", "c", "$5000.00", "2026-01-12T00:00:00Z")).isTrue();
+        assertThat(accepted("11", "100", "$5000.00", "2026-01-11T23:59:59.999999999Z")).isTrue();
+        assertThat(accepted("12", "100", "$5000.00", "2026-01-12T00:00:00Z")).isTrue();
 
         Instant stored = jdbcTemplate.queryForObject("""
-                SELECT attempted_at FROM load_attempt WHERE load_id = 'sun'
+                SELECT attempted_at FROM load_attempt WHERE load_id = '11'
                 """, (resultSet, rowNumber) -> resultSet.getObject(1, OffsetDateTime.class).toInstant());
         assertThat(stored).isEqualTo(Instant.parse("2026-01-11T23:59:59.999999Z"));
     }
@@ -99,63 +112,65 @@ class LoadProcessingTest {
     @Test
     void weeklyLimitResetsOnMonday() {
         for (int day = 5; day <= 8; day++) {
-            assertThat(accepted("d" + day, "c", "$5000.00", "2026-01-0" + day + "T12:00:00Z")).isTrue();
+            assertThat(accepted("4" + day, "100", "$5000.00", "2026-01-0" + day + "T12:00:00Z")).isTrue();
         }
-        assertThat(accepted("sun", "c", "$0.01", "2026-01-11T23:59:59Z")).isFalse();
-        assertThat(accepted("mon", "c", "$5000.00", "2026-01-12T00:00:00Z")).isTrue();
+        assertThat(accepted("41", "100", "$0.01", "2026-01-11T23:59:59Z")).isFalse();
+        assertThat(accepted("42", "100", "$5000.00", "2026-01-12T00:00:00Z")).isTrue();
     }
 
     @Test
     void weeklyLimitSpansTheYearBoundary() {
-        for (int day = 28; day <= 31; day++) {
-            assertThat(accepted("d" + day, "c", "$5000.00", "2026-12-" + day + "T12:00:00Z")).isTrue();
+        // Monday to Thursday of the week from 29 December 2025 to 4 January 2026.
+        List<String> days = List.of("2025-12-29", "2025-12-30", "2025-12-31", "2026-01-01");
+        for (String day : days) {
+            assertThat(accepted(day.replace("-", ""), "100", "$5000.00", day + "T12:00:00Z")).isTrue();
         }
-        assertThat(accepted("jan1", "c", "$1.00", "2027-01-01T12:00:00Z")).isFalse();
-        assertThat(accepted("jan4", "c", "$1.00", "2027-01-04T00:00:00Z")).isTrue();
+        assertThat(accepted("1", "100", "$1.00", "2026-01-02T12:00:00Z")).isFalse();
+        assertThat(accepted("2", "100", "$1.00", "2026-01-05T00:00:00Z")).isTrue();
     }
 
     @Test
     void customersHaveIndependentLimits() {
-        assertThat(accepted("1", "a", "$5000.00", MONDAY)).isTrue();
-        assertThat(accepted("2", "b", "$5000.00", MONDAY)).isTrue();
+        assertThat(accepted("1", "200", "$5000.00", MONDAY)).isTrue();
+        assertThat(accepted("2", "300", "$5000.00", MONDAY)).isTrue();
     }
 
     @Test
     void duplicatesAreIgnoredPerCustomerEvenAfterADecline() {
-        assertThat(accepted("x", "c", "$6000.00", MONDAY)).isFalse();
-        assertThat(process("x", "c", "$1.00", "2026-02-01T00:00:00Z")).isEmpty();
-        assertThat(accepted("x", "other", "$1.00", MONDAY)).isTrue();
-        assertThat(accepted("y", "c", "$5000.00", MONDAY)).isTrue();
-        assertThat(process("y", "c", "$5000.00", MONDAY)).isEmpty();
+        assertThat(accepted("7", "100", "$6000.00", MONDAY)).isFalse();
+        assertThat(process("7", "100", "$1.00", "2026-02-01T00:00:00Z")).isEmpty();
+        assertThat(accepted("7", "400", "$1.00", MONDAY)).isTrue();
+        assertThat(accepted("8", "100", "$5000.00", MONDAY)).isTrue();
+        assertThat(process("8", "100", "$5000.00", MONDAY)).isEmpty();
         assertThat(attempts()).isEqualTo(3);
     }
 
     @Test
     void storesTheReasonForEachDecline() {
-        process("daily", "a", "$5000.01", MONDAY);
+        process("1", "200", "$5000.01", MONDAY);
         for (int i = 1; i <= 4; i++) {
-            process("count" + i, "b", "$1.00", MONDAY);
+            process("2" + i, "300", "$1.00", MONDAY);
         }
         for (int day = 5; day <= 9; day++) {
-            process("week" + day, "c", "$5000.00", "2026-01-0" + day + "T12:00:00Z");
+            process("3" + day, "100", "$5000.00", "2026-01-0" + day + "T12:00:00Z");
         }
 
         assertThat(jdbcTemplate.queryForList("""
                 SELECT load_id || ':' || decline_reason FROM load_attempt
                 WHERE accepted = FALSE ORDER BY id
                 """, String.class)).containsExactly(
-                "daily:DAILY_AMOUNT_EXCEEDED",
-                "count4:DAILY_COUNT_EXCEEDED",
-                "week9:WEEKLY_AMOUNT_EXCEEDED");
+                "1:DAILY_AMOUNT_EXCEEDED",
+                "24:DAILY_COUNT_EXCEEDED",
+                "39:WEEKLY_AMOUNT_EXCEEDED");
     }
 
     @Test
     void invalidLoadLeavesNoTraceAndItsIdCanBeUsedAgain() {
-        assertThatThrownBy(() -> process("1", "c", "$1.001", MONDAY))
-                .isInstanceOf(InvalidLoadException.class);
+        assertThatThrownBy(() -> process("1", "100", "$1.001", MONDAY))
+                .isInstanceOf(InvalidFundLoadException.class);
         assertThat(attempts()).isZero();
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM customer", Long.class)).isZero();
-        assertThat(accepted("1", "c", "$1.00", MONDAY)).isTrue();
+        assertThat(accepted("1", "100", "$1.00", MONDAY)).isTrue();
     }
 
     @ParameterizedTest(name = "existing customer: {0}")
@@ -163,12 +178,10 @@ class LoadProcessingTest {
     @Timeout(30)
     void concurrentLoadsCannotExceedTheLimits(boolean existingCustomer) throws Exception {
         if (existingCustomer) {
-            process("earlier", "c", "$1.00", "2026-01-01T12:00:00Z");
+            process("999", "100", "$1.00", "2026-01-01T12:00:00Z");
         }
-        List<Optional<LoadResponse>> responses = inParallel(IntStream.range(0, 12)
-                .<Callable<Optional<LoadResponse>>>mapToObj(
-                        i -> () -> process("load" + i, "c", "$2000.00", MONDAY))
-                .toList());
+        List<Optional<FundLoadResponse>> responses =
+                processAtOnce(12, i -> process("10" + i, "100", "$2000.00", MONDAY));
 
         assertThat(responses).allMatch(Optional::isPresent);
         assertThat(responses).filteredOn(response -> response.orElseThrow().accepted()).hasSize(2);
@@ -177,10 +190,7 @@ class LoadProcessingTest {
     @Test
     @Timeout(30)
     void concurrentDuplicatesAreDecidedOnce() throws Exception {
-        List<Optional<LoadResponse>> responses = inParallel(IntStream.range(0, 12)
-                .<Callable<Optional<LoadResponse>>>mapToObj(
-                        i -> () -> process("same", "c", "$1.00", MONDAY))
-                .toList());
+        List<Optional<FundLoadResponse>> responses = processAtOnce(12, i -> process("5", "100", "$1.00", MONDAY));
 
         assertThat(responses).filteredOn(Optional::isPresent).hasSize(1);
         assertThat(attempts()).isEqualTo(1);
@@ -189,11 +199,11 @@ class LoadProcessingTest {
     @Test
     @Timeout(30)
     void aLoadWaitsUntilItsCustomerIsUnlocked() throws Exception {
-        process("earlier", "c", "$1.00", MONDAY);
+        process("999", "100", "$1.00", MONDAY);
         try (var executor = Executors.newSingleThreadExecutor()) {
             Future<Boolean> waiting = transactionTemplate.execute(status -> {
-                loadRepository.lockCustomer("c");
-                Future<Boolean> load = executor.submit(() -> accepted("1", "c", "$1.00", MONDAY));
+                fundLoadRepository.lockCustomer("100");
+                Future<Boolean> load = executor.submit(() -> accepted("1", "100", "$1.00", MONDAY));
                 assertThatThrownBy(() -> load.get(500, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
                 return load;
             });
@@ -206,8 +216,8 @@ class LoadProcessingTest {
     void aLockedCustomerDoesNotBlockOthers() throws Exception {
         try (var executor = Executors.newSingleThreadExecutor()) {
             transactionTemplate.executeWithoutResult(status -> {
-                loadRepository.lockCustomer("busy");
-                Future<Boolean> other = executor.submit(() -> accepted("1", "free", "$1.00", MONDAY));
+                fundLoadRepository.lockCustomer("500");
+                Future<Boolean> other = executor.submit(() -> accepted("1", "600", "$1.00", MONDAY));
                 assertThat(other).succeedsWithin(5, TimeUnit.SECONDS).isEqualTo(true);
             });
         }
@@ -219,7 +229,7 @@ class LoadProcessingTest {
     void inputFileProducesTheExpectedOutput(String name) throws Exception {
         StringWriter writtenResponses = new StringWriter();
         try (BufferedReader loadReader = Files.newBufferedReader(INPUT.resolve(name))) {
-            jsonLinesProcessor.process(loadReader, writtenResponses);
+            jsonLinesProcessor.processInputLines(loadReader, writtenResponses);
         }
         assertThat(writtenResponses.toString().lines())
                 .containsExactlyElementsOf(Files.readAllLines(EXPECTED_OUTPUT.resolve(name)));
@@ -255,13 +265,13 @@ class LoadProcessingTest {
 
         for (int i = 0; i < 500; i++) {
             time = time.plusSeconds(random.nextInt(8 * 3600));
-            String customer = "customer" + random.nextInt(2);
-            String id = "load" + random.nextInt(700);
+            String customer = "" + random.nextInt(2);
+            String id = "" + random.nextInt(700);
             long cents = amounts[random.nextInt(amounts.length)];
 
             Boolean expected = decideWithModel(history, customer, id, cents, time);
             Boolean actual = process(id, customer, "$%d.%02d".formatted(cents / 100, cents % 100),
-                    time.toString()).map(LoadResponse::accepted).orElse(null);
+                    time.toString()).map(FundLoadResponse::accepted).orElse(null);
 
             assertThat(actual).as("load %d: %s %s %d at %s", i, customer, id, cents, time)
                     .isEqualTo(expected);
@@ -303,8 +313,8 @@ class LoadProcessingTest {
         return accepted;
     }
 
-    private Optional<LoadResponse> process(String id, String customer, String amount, String time) {
-        return loadProcessingService.process(new LoadRequest(id, customer, amount, time, null));
+    private Optional<FundLoadResponse> process(String id, String customer, String amount, String time) {
+        return fundLoadProcessingService.processFundLoad(new FundLoadRequest(id, customer, amount, time, null));
     }
 
     private boolean accepted(String id, String customer, String amount, String time) {
@@ -313,6 +323,13 @@ class LoadProcessingTest {
 
     private long attempts() {
         return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM load_attempt", Long.class);
+    }
+
+    private static List<Optional<FundLoadResponse>> processAtOnce(
+            int count, IntFunction<Optional<FundLoadResponse>> load) throws Exception {
+        return inParallel(IntStream.range(0, count)
+                .<Callable<Optional<FundLoadResponse>>>mapToObj(i -> () -> load.apply(i))
+                .toList());
     }
 
     /** Releases all tasks at the same moment to make them compete. */

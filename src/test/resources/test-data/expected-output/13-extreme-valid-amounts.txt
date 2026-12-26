@@ -1,4 +1,4 @@
-{"id":"ec13-001","customer_id":"ec13-a","accepted":true}
-{"id":"ec13-002","customer_id":"ec13-a","accepted":false}
-{"id":"ec13-003","customer_id":"ec13-a","accepted":true}
-{"id":"ec13-004","customer_id":"ec13-a","accepted":false}
+{"id":"13001","customer_id":"131","accepted":true}
+{"id":"13002","customer_id":"131","accepted":false}
+{"id":"13003","customer_id":"131","accepted":true}
+{"id":"13004","customer_id":"131","accepted":false}

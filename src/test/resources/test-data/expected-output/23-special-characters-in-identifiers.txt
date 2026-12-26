@@ -1,6 +1,0 @@
-{"id":"'; DROP TABLE load_attempt; --","customer_id":"ec23-a","accepted":true}
-{"id":"quote\"back\\slash","customer_id":"ec23-a","accepted":true}
-{"id":"платёж-😀","customer_id":"ec23-a","accepted":false}
-{"id":"%","customer_id":"ec23-b","accepted":true}
-{"id":"_","customer_id":"ec23-b","accepted":true}
-{"id":"платёж-😀","customer_id":"клиент","accepted":true}

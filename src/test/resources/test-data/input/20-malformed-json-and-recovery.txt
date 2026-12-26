@@ -1,7 +1,7 @@
-{"id":"ec20-001","customer_id":"ec20-a","load_amount":"$1.00","time":"2024-05-03T10:00:00Z"}
-{"id":"broken",
+{"id":"20001","customer_id":"201","load_amount":"$1.00","time":"2024-05-03T10:00:00Z"}
+{"id":"20903",
    
 null
 []
-{"id":"missing-fields"}
-{"id":"ec20-002","customer_id":"ec20-a","load_amount":"$2.00","time":"2024-05-03T10:00:01Z"}
+{"id":"20904"}
+{"id":"20002","customer_id":"201","load_amount":"$2.00","time":"2024-05-03T10:00:01Z"}

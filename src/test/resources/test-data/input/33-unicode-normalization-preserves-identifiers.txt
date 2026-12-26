@@ -1,5 +1,0 @@
-{"id":"é","customer_id":"ec33-a","load_amount":"$1000.00","time":"2026-01-05T12:00:00Z"}
-{"id":"é","customer_id":"ec33-a","load_amount":"$1000.00","time":"2026-01-05T12:00:00Z"}
-{"id":"\u00e9","customer_id":"ec33-a","load_amount":"$1000.00","time":"2026-01-05T12:00:00Z"}
-{"id":"É","customer_id":"ec33-a","load_amount":"$1000.00","time":"2026-01-05T12:00:00Z"}
-{"id":"é ","customer_id":"ec33-a","load_amount":"$1.00","time":"2026-01-05T12:00:00Z"}

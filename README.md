@@ -1,6 +1,6 @@
 # Velocity limits
 
-A Spring Boot application that reads load attempts from a file, accepts or declines each one against the customer's velocity limits, and writes one JSON response per line.
+A Spring Boot application that reads load attempts from a file, accepts or declines each one against the customer's velocity limits, and writes one JSON response per line. The same decisions are also available over HTTP.
 
 ## Quick start
 
@@ -25,6 +25,31 @@ java -jar build/libs/venn-backend-1.0.0.jar --app.input=input.txt --app.output=o
 
 `--app.input` is required. Without `--app.output`, responses go to standard output. Logs always go to standard error.
 
+## HTTP API
+
+The `api` profile starts a server on port 8080 instead of processing a file:
+
+```bash
+./gradlew bootRun --args='--spring.profiles.active=api'
+```
+
+```bash
+curl -i -H 'Content-Type: application/json' -d '{"id":"1","customer_id":"1","load_amount":"$123.45","time":"2026-01-05T12:00:00Z"}' http://localhost:8080/loads
+```
+
+| Situation | Response |
+|---|---|
+| Decided load | `200` with the same JSON as in the output file |
+| Repeated load | `200` with the stored decision |
+| Known load ID with a different amount or time | `409` |
+| Invalid load, or a request much longer than any valid load | `400` |
+| Database unavailable | `503`. Sending the same load again is safe. |
+
+- **A repeated load is answered here, but not in the file.** The task asks for no response in the output. An HTTP client that lost the first response must be able to find out whether the load was accepted.
+- **Simultaneous loads for one customer are decided in the order they get the lock**, not in the order of their `time`.
+- **There is no authentication**, so the server only accepts connections from the same computer.
+- History is kept in memory. Use `--spring.profiles.active=postgres,api` to keep it between restarts.
+
 ## Rules
 
 | Limit | Default | Property |
@@ -34,7 +59,7 @@ java -jar build/libs/venn-backend-1.0.0.jar --app.input=input.txt --app.output=o
 | Loads per day | 3 | `app.limits.daily-count` |
 
 - Days are in UTC and weeks start on Monday.
-- A load ID is unique per customer. A repeated ID gets no response, even if the first attempt was declined.
+- A load ID is unique per customer. A repeated ID gets no response in the output file, even if the first attempt was declined.
 
 ### Assumptions
 
@@ -49,13 +74,15 @@ The task does not settle these points, so they are choices made here:
 ## How it works
 
 ```
-FileRunner -> JsonLinesProcessor -> LoadProcessingService -> LoadRepository -> database
- (files)       (JSON lines)          (one transaction)  \-> LoadValidator, VelocityLimits
+file:  FileRunner -> JsonLinesProcessor --+
+                                          +--> LoadProcessingService -> LoadRepository -> database
+HTTP:  LoadController --------------------+     (one transaction, uses
+                                                 LoadValidator and VelocityLimits)
 ```
 
 Each limit is one rule in the list in `VelocityLimits`, so a new limit is a new rule and not another branch. A limit over a new period also needs its total in `Usage`.
 
-`LoadProcessingService` knows nothing about files, so an HTTP endpoint or a queue consumer could call it unchanged.
+`LoadProcessingService` knows nothing about files or HTTP. Both use the same validation, limits and lock, so they give the same decisions.
 
 **Why these choices**
 
@@ -63,6 +90,22 @@ Each limit is one rule in the list in `VelocityLimits`, so a new limit is a new 
 - **Each load is decided in one transaction that locks the customer's row.** Two simultaneous loads for one customer cannot both use the same remaining limit, and different customers do not wait for each other.
 - **Usage is calculated from stored loads**, not kept in separate counters that could drift. An index on customer and week keeps the query small.
 - **Flyway manages the schema**, and the same migration runs on H2 and PostgreSQL.
+
+## Performance
+
+In file mode, one thread processes the file line by line. This is deliberate: loads must be decided in chronological order, and responses keep the order of the input. The file is never held in memory as a whole.
+
+Measured on a laptop (Apple M2 Max), with PostgreSQL in local Docker:
+
+| Scenario | Result |
+|---|---|
+| One load on PostgreSQL | about 1.1 ms (p50), 1.4 ms (p99) |
+| One thread on PostgreSQL | about 900 loads per second |
+| File of 100,000 loads on H2, including startup | about 9 seconds |
+
+Each load makes several database calls, so a database on another server would be slower.
+
+Over HTTP, each request has its own thread. Loads for different customers run in parallel, and loads for one customer wait for each other at the row lock. This also holds for several application instances that share a database. If a file ever needs to be faster, lines can be split between threads by customer, which keeps each customer's order.
 
 ## Troubleshooting
 
@@ -84,11 +127,11 @@ The last log line counts accepted, declined, duplicate and invalid loads.
 
 - **SQL injection:** every query uses bound parameters. Test files put SQL into each field.
 - **Ambiguous input:** JSON with a repeated field is rejected, so two systems cannot read different amounts from one line.
-- **Resource exhaustion:** lines over 16,384 characters are skipped before parsing, and JSON nesting is limited by the parser.
-- **Logs:** the content of rejected lines is never logged, and IDs cannot contain line breaks or other control characters.
+- **Resource exhaustion:** lines over 16,384 characters are skipped before parsing, the parser stops reading HTTP requests of about the same length, and JSON nesting is limited.
+- **Logs:** the content of rejected lines and requests is never logged or returned, and IDs cannot contain line breaks or other control characters.
 - **Supply chain:** the Gradle download is verified by checksum, and the CI job has read-only access.
 
-The application opens no network port, so there is no authentication here. Before real use, the PostgreSQL setup needs a password from a secret store instead of the local default, TLS to the database, and a separate database user for the application without rights to change the schema.
+In file mode the application opens no network port. The API has no authentication and listens only on `127.0.0.1`. Before real use, it needs authentication, a check that the caller may load funds for that customer, and HTTPS. The PostgreSQL setup needs a password from a secret store instead of the local default, TLS to the database, and a separate database user for the application without rights to change the schema.
 
 ## Running with PostgreSQL
 
@@ -112,19 +155,12 @@ Loads seen in an earlier run are duplicates and get no new response. For that re
 - The same behaviour tests, including concurrent loads, run on H2 and on PostgreSQL through Testcontainers. The PostgreSQL tests are skipped if Docker is not running.
 - Every file in `test-data/input` is processed on both databases and compared with the file of the same name in `test-data/expected-output`. `00-provided.txt` is the pair provided with the task. To add a case, add a pair of files; the tests pick it up and fail if one of the two is missing.
 - Random loads are compared with a simple in-memory model, which also reaches the limits that the provided file does not.
+- API tests send real HTTP requests on both databases, including simultaneous loads for one customer and every load of the provided file.
 - End-to-end tests start the application with real files and compare the result with the provided output.
-
-## Running as a service
-
-The task asks for a file, so there is no HTTP endpoint. `POST /loads` could call the same `LoadProcessingService`, which is already safe for simultaneous requests. These points would change:
-
-- **A repeated load ID returns the stored decision**, not an empty response. A client that lost the first response must be able to find out whether the load was accepted. The decision is already in `load_attempt`. If the amount or time differs from the first attempt, the answer is `409`.
-- **Errors need status codes:** `400` for invalid input and `503` when the database is unavailable, so the client knows whether to retry.
-- **Simultaneous loads for one customer are decided in the order they get the lock**, not in the order of their `time`.
-- **Callers must be authenticated** and allowed to load funds for that customer.
 
 ## Known limitations
 
-- If the process is killed after a decision is saved but before its response is written, that response is missing from the output. The decision is still in `load_attempt`. In a service, the client would repeat the request and get the stored decision.
+- If the process is killed after a decision is saved but before its response is written, that response is missing from the output. The decision is still in `load_attempt`. Over HTTP, the client repeats the request and gets the stored decision.
+- Waiting requests hold a database connection. Many simultaneous HTTP requests for one customer can use up the pool of 10 and delay other customers. A limit on requests per customer would prevent this.
 - Stored timestamps are truncated to microseconds so database rounding cannot move a load into the next day.
 - Appending to an output file without a final newline inserts a line separator before new responses.

@@ -4,6 +4,7 @@ import ca.venn.velocity.model.Decision;
 import ca.venn.velocity.model.LoadKey;
 import ca.venn.velocity.model.LoadRequest;
 import ca.venn.velocity.model.LoadResponse;
+import ca.venn.velocity.model.StoredLoad;
 import ca.venn.velocity.model.Usage;
 import ca.venn.velocity.model.ValidatedLoad;
 import ca.venn.velocity.repository.LoadRepository;
@@ -41,6 +42,18 @@ public class LoadProcessingService {
         }
         Decision decision = decide(loadValidator.validate(loadKey, loadRequest));
         return Optional.of(new LoadResponse(loadKey.loadId(), loadKey.customerId(), decision.accepted()));
+    }
+
+    /** Answers a repeated load with the decision made the first time. */
+    @Transactional(readOnly = true)
+    public LoadResponse findStoredDecision(LoadRequest loadRequest) {
+        LoadKey loadKey = loadValidator.validateKey(loadRequest);
+        ValidatedLoad repeatedLoad = loadValidator.validate(loadKey, loadRequest);
+        StoredLoad storedLoad = loadRepository.find(loadKey);
+        if (!storedLoad.load().equals(repeatedLoad)) {
+            throw new ConflictingLoadException();
+        }
+        return new LoadResponse(loadKey.loadId(), loadKey.customerId(), storedLoad.accepted());
     }
 
     private Decision decide(ValidatedLoad validatedLoad) {

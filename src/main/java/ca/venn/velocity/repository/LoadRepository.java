@@ -2,6 +2,7 @@ package ca.venn.velocity.repository;
 
 import ca.venn.velocity.model.Decision;
 import ca.venn.velocity.model.LoadKey;
+import ca.venn.velocity.model.StoredLoad;
 import ca.venn.velocity.model.Usage;
 import ca.venn.velocity.model.ValidatedLoad;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -9,7 +10,6 @@ import org.springframework.stereotype.Repository;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 
 @Repository
@@ -38,6 +38,18 @@ public class LoadRepository {
         return matchingLoads != null && matchingLoads > 0;
     }
 
+    /** The load must exist. */
+    public StoredLoad find(LoadKey loadKey) {
+        return jdbcTemplate.queryForObject("""
+                SELECT amount_cents, attempted_at, accepted
+                FROM load_attempt WHERE customer_id = ? AND load_id = ?
+                """, (resultSet, rowNumber) -> new StoredLoad(
+                        new ValidatedLoad(loadKey, resultSet.getLong("amount_cents"),
+                                resultSet.getObject("attempted_at", OffsetDateTime.class).toInstant()),
+                        resultSet.getBoolean("accepted")),
+                loadKey.customerId(), loadKey.loadId());
+    }
+
     /** Sums accepted loads only. The load's day always falls within its week. */
     public Usage findUsage(ValidatedLoad load) {
         return jdbcTemplate.queryForObject("""
@@ -58,13 +70,9 @@ public class LoadRepository {
                 INSERT INTO load_attempt (customer_id, load_id, amount_cents, attempted_at,
                                           load_day, week_start, accepted, decline_reason)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, load.key().customerId(), load.key().loadId(), load.amountCents(), storedTime(load),
+                """, load.key().customerId(), load.key().loadId(), load.amountCents(),
+                load.attemptedAt().atOffset(ZoneOffset.UTC),
                 load.loadDay(), load.weekStart(),
                 decision.accepted(), Objects.toString(decision.declineReason(), null));
-    }
-
-    // The database keeps microseconds. Truncate, because rounding could move a load into the next day.
-    private static OffsetDateTime storedTime(ValidatedLoad load) {
-        return load.attemptedAt().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
     }
 }

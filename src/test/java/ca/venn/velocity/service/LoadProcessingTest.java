@@ -39,9 +39,9 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Behaviour that must be the same on every supported database. */
+/** Runs the real service with the real database. */
 @SpringBootTest(properties = "app.input=not-used")
-abstract class LoadProcessingContract {
+class LoadProcessingTest {
     private static final String MONDAY = "2026-01-05T12:00:00Z";
     private static final Path INPUT = Path.of("test-data/input");
     private static final Path EXPECTED_OUTPUT = Path.of("test-data/expected-output");

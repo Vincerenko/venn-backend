@@ -13,6 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
 
 import java.io.IOException;
 import java.net.URI;
@@ -31,10 +32,11 @@ import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Sends real HTTP requests. The behaviour must be the same on every supported database. */
+/** Sends real HTTP requests. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("api")
 @ExtendWith(OutputCaptureExtension.class)
-abstract class LoadApiContract {
+class LoadApiTest {
     private static final String MONDAY = "2026-01-05T12:00:00Z";
     private static final String ACCEPTED = "{\"id\":\"1\",\"customer_id\":\"c\",\"accepted\":true}";
     private static final String DECLINED = "{\"id\":\"1\",\"customer_id\":\"c\",\"accepted\":false}";

@@ -6,12 +6,11 @@ import org.springframework.context.annotation.Profile;
 /**
  * Where loads are read from and responses are written to.
  *
- * @param output       a file, or "-" for standard output
- * @param outputAppend whether to keep what the output file already contains
+ * @param output a file, or "-" for standard output
  */
 @ConfigurationProperties("app")
 @Profile("!api")
-public record FileProperties(String input, String output, boolean outputAppend) {
+public record FileProperties(String input, String output) {
     private static final String STANDARD_OUTPUT = "-";
 
     public FileProperties {

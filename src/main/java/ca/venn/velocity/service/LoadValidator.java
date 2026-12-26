@@ -35,8 +35,8 @@ public class LoadValidator {
     private static void requireId(String id, String fieldName) {
         require(id != null && !id.isBlank() && id.length() <= MAX_ID_LENGTH,
                 fieldName + " must contain 1 to " + MAX_ID_LENGTH + " characters");
-        // PostgreSQL cannot store NUL, line breaks would corrupt the logs, and an unpaired
-        // surrogate would be saved as "?", so different IDs could become equal.
+        // Line breaks would corrupt the logs, and an unpaired surrogate cannot be
+        // written to the output as UTF-8.
         require(id.chars().noneMatch(Character::isISOControl) && !UnicodeText.hasUnpairedSurrogate(id),
                 fieldName + " must not contain control or broken characters");
     }

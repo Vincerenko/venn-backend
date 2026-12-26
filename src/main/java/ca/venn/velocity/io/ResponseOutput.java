@@ -5,52 +5,17 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.PrintStream;
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 
 /** Opens the places responses can be written to. */
 final class ResponseOutput {
     private ResponseOutput() {
     }
 
-    static BufferedWriter replaceFile(Path outputPath) throws IOException {
-        return openFile(outputPath, StandardOpenOption.TRUNCATE_EXISTING);
-    }
-
-    /** Continues an existing file on a new line, even if its last line was not finished. */
-    static BufferedWriter appendToFile(Path outputPath) throws IOException {
-        boolean needsNewline = endsMidLine(outputPath);
-        BufferedWriter fileWriter = openFile(outputPath, StandardOpenOption.APPEND);
-        if (needsNewline) {
-            fileWriter.write('\n'); // only buffered here, so it cannot fail and leak the writer
-        }
-        return fileWriter;
-    }
-
     /** Closing the returned writer flushes it but leaves the stream open. */
     static BufferedWriter standardOutput(PrintStream printStream) {
         return new BufferedWriter(new OutputStreamWriter(
                 new CheckedPrintStream(printStream), StandardCharsets.UTF_8));
-    }
-
-    private static BufferedWriter openFile(Path outputPath, StandardOpenOption writeMode) throws IOException {
-        return Files.newBufferedWriter(outputPath, StandardCharsets.UTF_8,
-                StandardOpenOption.CREATE, StandardOpenOption.WRITE, writeMode);
-    }
-
-    private static boolean endsMidLine(Path outputPath) throws IOException {
-        if (Files.notExists(outputPath) || Files.size(outputPath) == 0) {
-            return false;
-        }
-        try (var fileChannel = Files.newByteChannel(outputPath, StandardOpenOption.READ)) {
-            fileChannel.position(fileChannel.size() - 1);
-            ByteBuffer lastByte = ByteBuffer.allocate(1);
-            fileChannel.read(lastByte);
-            return lastByte.get(0) != '\n';
-        }
     }
 
     /**

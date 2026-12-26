@@ -49,22 +49,6 @@ class FileRunnerTest {
     }
 
     @Test
-    void persistentHistoryKeepsEarlierOutputAndAddsOnlyNewResponses() throws IOException {
-        String database = "--spring.datasource.url=jdbc:h2:file:" + directory.resolve("history")
-                + ";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE";
-        String[] args = {database, "--app.output-append=true",
-                "--app.input=" + inputFile, "--app.output=" + outputFile};
-
-        Files.write(inputFile, List.of(FIRST, "{bad"));
-        run(args);
-        Files.write(inputFile, List.of(FIRST, SECOND));
-        run(args);
-        run(args);
-
-        assertThat(Files.readAllLines(outputFile)).containsExactly(FIRST_RESPONSE, SECOND_RESPONSE);
-    }
-
-    @Test
     void writesOnlyResponsesToStandardOutput(CapturedOutput console) throws IOException {
         Files.write(inputFile, List.of(FIRST, "{bad", SECOND));
 
@@ -129,22 +113,6 @@ class FileRunnerTest {
     }
 
     @Test
-    void appendingAddsAMissingLineEndingBeforeTheNextResponse() throws IOException {
-        String database = "--spring.datasource.url=jdbc:h2:file:" + directory.resolve("append-history")
-                + ";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE";
-        String[] args = {database, "--app.output-append=true",
-                "--app.input=" + inputFile, "--app.output=" + outputFile};
-        Files.write(inputFile, List.of(FIRST));
-        run(args);
-        Files.writeString(outputFile, FIRST_RESPONSE);
-        Files.write(inputFile, List.of(SECOND));
-
-        run(args);
-
-        assertThat(Files.readAllLines(outputFile)).containsExactly(FIRST_RESPONSE, SECOND_RESPONSE);
-    }
-
-    @Test
     void rejectedInputIsNotCopiedToTheLogs(CapturedOutput console) throws IOException {
         Files.write(inputFile, List.of("SECRET1", "{\"id\":SECRET2}", load("1", "SECRET3"),
                 "{\"id\":\"1\",\"SECRET4\":1,\"SECRET4\":2}", load("SECRET5\\n", "$1.00"), FIRST));
@@ -180,6 +148,18 @@ class FileRunnerTest {
                 .hasMessageContaining("Input file not found");
         assertExplainedWithoutAStackTrace(console, "Input file not found: " + inputFile);
         assertThat(outputFile).hasContent("keep me");
+    }
+
+    @Test
+    void missingOutputFolderIsReportedWithoutAStackTrace(CapturedOutput console) throws IOException {
+        Files.write(inputFile, List.of(FIRST));
+        Path missingFolder = directory.resolve("missing");
+
+        assertThatThrownBy(() -> run("--app.input=" + inputFile,
+                "--app.output=" + missingFolder.resolve("output.txt")))
+                .hasMessageContaining("Output folder not found");
+        assertExplainedWithoutAStackTrace(console, "Output folder not found: " + missingFolder);
+        assertThat(missingFolder).doesNotExist();
     }
 
     @Test

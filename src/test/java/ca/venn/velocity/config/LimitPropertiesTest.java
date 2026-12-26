@@ -19,6 +19,13 @@ class LimitPropertiesTest {
         assertThat(limitProperties.weeklyAmountCents()).isEqualTo(2_000_050);
     }
 
+    @Test
+    void weeklyLimitMayEqualTheDailyLimit() {
+        var limitProperties = new LimitProperties(new BigDecimal("5000"), new BigDecimal("5000.00"), 3);
+
+        assertThat(limitProperties.weeklyAmountCents()).isEqualTo(limitProperties.dailyAmountCents());
+    }
+
     @ParameterizedTest
     @CsvSource({
             ",      20000, 3, daily-amount",
@@ -26,6 +33,7 @@ class LimitPropertiesTest {
             "1.001, 20000, 3, daily-amount",
             "5000,  ,      3, weekly-amount",
             "5000,  -1,    3, weekly-amount",
+            "5000,  4999.99, 3, weekly-amount",
             "5000,  20000, 0, daily-count"
     })
     void rejectsInvalidConfiguration(BigDecimal daily, BigDecimal weekly, int count, String property) {

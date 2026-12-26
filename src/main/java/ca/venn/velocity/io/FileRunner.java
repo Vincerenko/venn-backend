@@ -54,13 +54,15 @@ public class FileRunner implements ApplicationRunner {
             return ResponseOutput.standardOutput(System.out);
         }
         Path outputPath = Path.of(fileProperties.output());
+        Path outputFolder = outputPath.toAbsolutePath().getParent();
+        if (outputFolder != null && !Files.isDirectory(outputFolder)) {
+            throw new InvalidConfigurationPropertyValueException("app.output", fileProperties.output(),
+                    "Output folder not found: " + outputFolder);
+        }
         if (Files.exists(outputPath) && Files.isSameFile(inputPath, outputPath)) {
             throw new InvalidConfigurationPropertyValueException("app.output", fileProperties.output(),
                     "Input and output must be different files");
         }
-        // When history outlives the run, so must the output: earlier loads are now
-        // duplicates and would not be written again.
-        return fileProperties.outputAppend()
-                ? ResponseOutput.appendToFile(outputPath) : ResponseOutput.replaceFile(outputPath);
+        return Files.newBufferedWriter(outputPath);
     }
 }

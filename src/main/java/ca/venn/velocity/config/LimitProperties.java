@@ -12,6 +12,10 @@ public record LimitProperties(BigDecimal dailyAmount, BigDecimal weeklyAmount, i
     public LimitProperties {
         requireValidAmount(dailyAmount, "daily-amount");
         requireValidAmount(weeklyAmount, "weekly-amount");
+        if (weeklyAmount.compareTo(dailyAmount) < 0) {
+            throw new IllegalArgumentException(
+                    "app.limits.weekly-amount must not be lower than app.limits.daily-amount");
+        }
         if (dailyCount <= 0) {
             throw new IllegalArgumentException("app.limits.daily-count must be positive");
         }

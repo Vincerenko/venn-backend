@@ -1,4 +1,6 @@
 package ca.venn.velocity.model;
 
-public record Usage(long dailyCents, long dailyCount, long weeklyCents) {
+import java.math.BigDecimal;
+
+public record Usage(BigDecimal dailyAmount, long dailyCount, BigDecimal weeklyAmount) {
 }

@@ -46,7 +46,7 @@ class JsonLinesProcessorTest {
     void mapsRequestAndResponseFields() throws IOException {
         process(VALID);
 
-        verify(loadProcessingService).process(new LoadRequest("1", "c", "$1.00", "2026-01-05T12:00:00Z"));
+        verify(loadProcessingService).process(new LoadRequest("1", "c", "$1.00", "2026-01-05T12:00:00Z", null));
         assertThat(writtenResponses).hasToString(RESPONSE);
     }
 

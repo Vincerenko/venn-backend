@@ -3,5 +3,5 @@ build/
 .idea/
 *.iml
 .DS_Store
-actual-output.txt
+/*output.txt
 *.log

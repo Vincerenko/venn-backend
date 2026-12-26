@@ -14,25 +14,26 @@ class VelocityLimitsTest {
     private final VelocityLimits velocityLimits = new VelocityLimits(
             new LimitProperties(new BigDecimal("5000"), new BigDecimal("20000"), 3));
 
-    @ParameterizedTest(name = "{0} cents on top of {1}/{2}/{3} -> {4}")
+    @ParameterizedTest(name = "{0} on top of {1}/{2}/{3} -> {4}")
     @CsvSource({
-            // amount, daily cents, daily count, weekly cents, expected reason
-            "500000,              0,      0, 0,       ",
-            "500001,              0,      0, 0,       DAILY_AMOUNT_EXCEEDED",
-            "1,                   499999, 1, 499999,  ",
-            "1,                   500000, 1, 500000,  DAILY_AMOUNT_EXCEEDED",
-            "100,                 200,    2, 200,     ",
-            "100,                 300,    3, 300,     DAILY_COUNT_EXCEEDED",
-            "500000,              0,      0, 1500000, ",
-            "500000,              0,      0, 1500001, WEEKLY_AMOUNT_EXCEEDED",
-            "9223372036854775807, 1,      1, 1,       DAILY_AMOUNT_EXCEEDED",
+            // amount, daily amount, daily count, weekly amount, expected reason
+            "5000.00,            0,       0, 0,        ",
+            "5000.01,            0,       0, 0,        DAILY_AMOUNT_EXCEEDED",
+            "0.01,               4999.99, 1, 4999.99,  ",
+            "0.01,               5000.00, 1, 5000.00,  DAILY_AMOUNT_EXCEEDED",
+            "1.00,               2.00,    2, 2.00,     ",
+            "1.00,               3.00,    3, 3.00,     DAILY_COUNT_EXCEEDED",
+            "5000.00,            0,       0, 15000.00, ",
+            "5000.00,            0,       0, 15000.01, WEEKLY_AMOUNT_EXCEEDED",
+            "999999999999999.99, 0.01,    1, 0.01,     DAILY_AMOUNT_EXCEEDED",
             // several limits broken at once: count, then daily, then weekly
-            "500001,              500000, 3, 2000000, DAILY_COUNT_EXCEEDED",
-            "500001,              0,      0, 2000000, DAILY_AMOUNT_EXCEEDED"
+            "5000.01,            5000.00, 3, 20000.00, DAILY_COUNT_EXCEEDED",
+            "5000.01,            0,       0, 20000.00, DAILY_AMOUNT_EXCEEDED"
     })
-    void reportsTheFirstBrokenLimit(long amount, long dailyCents, long dailyCount, long weeklyCents,
-                                    DeclineReason expected) {
-        assertThat(velocityLimits.decide(amount, new Usage(dailyCents, dailyCount, weeklyCents)).declineReason())
-                .isEqualTo(expected);
+    void reportsTheFirstBrokenLimit(BigDecimal amount, BigDecimal dailyAmount, long dailyCount,
+                                    BigDecimal weeklyAmount, DeclineReason expected) {
+        Usage currentUsage = new Usage(dailyAmount, dailyCount, weeklyAmount);
+
+        assertThat(velocityLimits.decide(amount, currentUsage).declineReason()).isEqualTo(expected);
     }
 }

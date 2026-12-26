@@ -6,6 +6,7 @@ import ca.venn.velocity.model.DeclineReason;
 import ca.venn.velocity.model.Usage;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Component
@@ -15,31 +16,30 @@ public class VelocityLimits {
 
     public VelocityLimits(LimitProperties limitProperties) {
         int maxDailyCount = limitProperties.dailyCount();
-        long maxDailyCents = limitProperties.dailyAmountCents();
-        long maxWeeklyCents = limitProperties.weeklyAmountCents();
+        BigDecimal maxDailyAmount = limitProperties.dailyAmount();
+        BigDecimal maxWeeklyAmount = limitProperties.weeklyAmount();
         this.velocityRules = List.of(
                 new VelocityRule(DeclineReason.DAILY_COUNT_EXCEEDED,
-                        (amountCents, currentUsage) -> currentUsage.dailyCount() >= maxDailyCount),
+                        (amount, currentUsage) -> currentUsage.dailyCount() >= maxDailyCount),
                 new VelocityRule(DeclineReason.DAILY_AMOUNT_EXCEEDED,
-                        (amountCents, currentUsage) ->
-                                exceeds(maxDailyCents, currentUsage.dailyCents(), amountCents)),
+                        (amount, currentUsage) ->
+                                exceeds(maxDailyAmount, currentUsage.dailyAmount(), amount)),
                 new VelocityRule(DeclineReason.WEEKLY_AMOUNT_EXCEEDED,
-                        (amountCents, currentUsage) ->
-                                exceeds(maxWeeklyCents, currentUsage.weeklyCents(), amountCents)));
+                        (amount, currentUsage) ->
+                                exceeds(maxWeeklyAmount, currentUsage.weeklyAmount(), amount)));
     }
 
     /** Declines the load with the first limit it would break, or accepts it. */
-    public Decision decide(long amountCents, Usage currentUsage) {
+    public Decision decide(BigDecimal amount, Usage currentUsage) {
         return velocityRules.stream()
-                .filter(rule -> rule.isBrokenBy(amountCents, currentUsage))
+                .filter(rule -> rule.isBrokenBy(amount, currentUsage))
                 .map(VelocityRule::reason)
                 .findFirst()
                 .map(Decision::decline)
                 .orElseGet(Decision::accept);
     }
 
-    private static boolean exceeds(long limitCents, long usedCents, long amountCents) {
-        // Subtract instead of adding so that a huge amount cannot overflow.
-        return amountCents > limitCents - usedCents;
+    private static boolean exceeds(BigDecimal limit, BigDecimal used, BigDecimal amount) {
+        return used.add(amount).compareTo(limit) > 0;
     }
 }

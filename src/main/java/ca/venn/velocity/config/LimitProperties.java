@@ -1,11 +1,10 @@
 package ca.venn.velocity.config;
 
-import ca.venn.velocity.util.Money;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.math.BigDecimal;
 
-/** Velocity limits in dollars. Invalid values stop the application at startup. */
+/** Velocity limits in the currency of the loads. Invalid values stop the application at startup. */
 @ConfigurationProperties("app.limits")
 public record LimitProperties(BigDecimal dailyAmount, BigDecimal weeklyAmount, int dailyCount) {
 
@@ -21,21 +20,13 @@ public record LimitProperties(BigDecimal dailyAmount, BigDecimal weeklyAmount, i
         }
     }
 
-    public long dailyAmountCents() {
-        return Money.toCents(dailyAmount);
-    }
-
-    public long weeklyAmountCents() {
-        return Money.toCents(weeklyAmount);
-    }
-
-    private static void requireValidAmount(BigDecimal dollars, String propertyName) {
-        if (dollars == null || dollars.signum() <= 0) {
+    private static void requireValidAmount(BigDecimal amount, String propertyName) {
+        if (amount == null || amount.signum() <= 0) {
             throw new IllegalArgumentException("app.limits." + propertyName + " must be positive");
         }
-        if (!Money.isWholeCents(dollars)) {
+        if (amount.stripTrailingZeros().scale() > 2) {
             throw new IllegalArgumentException(
-                    "app.limits." + propertyName + " must be a valid amount in whole cents");
+                    "app.limits." + propertyName + " must not have a fraction of a cent");
         }
     }
 }

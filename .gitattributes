@@ -1,5 +1,5 @@
 # Keep test data byte for byte: some files need Windows line endings
-test-data/**/*.txt -text
+src/test/resources/test-data/**/*.txt -text
 gradlew text eol=lf
 *.bat text eol=crlf
 *.jar binary

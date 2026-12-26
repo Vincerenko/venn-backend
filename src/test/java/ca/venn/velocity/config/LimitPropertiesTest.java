@@ -6,24 +6,15 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.math.BigDecimal;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class LimitPropertiesTest {
 
     @Test
-    void convertsDollarsToCents() {
-        var limitProperties = new LimitProperties(new BigDecimal("5000"), new BigDecimal("20000.50"), 3);
-
-        assertThat(limitProperties.dailyAmountCents()).isEqualTo(500_000);
-        assertThat(limitProperties.weeklyAmountCents()).isEqualTo(2_000_050);
-    }
-
-    @Test
     void weeklyLimitMayEqualTheDailyLimit() {
-        var limitProperties = new LimitProperties(new BigDecimal("5000"), new BigDecimal("5000.00"), 3);
-
-        assertThat(limitProperties.weeklyAmountCents()).isEqualTo(limitProperties.dailyAmountCents());
+        assertThatCode(() -> new LimitProperties(new BigDecimal("5000"), new BigDecimal("5000.00"), 3))
+                .doesNotThrowAnyException();
     }
 
     @ParameterizedTest

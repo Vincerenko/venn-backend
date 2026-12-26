@@ -3,5 +3,5 @@
 {"id":"ec17-003","customer_id":"ec17-a","load_amount":"$1.001","time":"2024-05-01T10:00:02Z"}
 {"id":"ec17-004","customer_id":"ec17-a","load_amount":"$1","time":"2024-05-01T10:00:03Z"}
 {"id":"ec17-005","customer_id":"ec17-a","load_amount":"$abc","time":"2024-05-01T10:00:04Z"}
-{"id":"ec17-006","customer_id":"ec17-a","load_amount":"$92233720368547758.08","time":"2024-05-01T10:00:05Z"}
+{"id":"ec17-006","customer_id":"ec17-a","load_amount":"$1000000000000000.00","time":"2024-05-01T10:00:05Z"}
 {"id":"ec17-007","customer_id":"ec17-a","load_amount":"$1.00","time":"2024-05-01T10:00:06Z"}

@@ -33,6 +33,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -43,8 +44,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SpringBootTest(properties = "app.input=not-used")
 class LoadProcessingTest {
     private static final String MONDAY = "2026-01-05T12:00:00Z";
-    private static final Path INPUT = Path.of("test-data/input");
-    private static final Path EXPECTED_OUTPUT = Path.of("test-data/expected-output");
+    private static final Path INPUT = Path.of("src/test/resources/test-data/input");
+    private static final Path EXPECTED_OUTPUT = Path.of("src/test/resources/test-data/expected-output");
 
     /** Replaced so that starting the context does not process a file. */
     @MockitoBean FileRunner fileRunner;
@@ -90,7 +91,7 @@ class LoadProcessingTest {
         assertThat(accepted("mon", "c", "$5000.00", "2026-01-12T00:00:00Z")).isTrue();
 
         Instant stored = jdbcTemplate.queryForObject("""
-                SELECT attempted_at FROM load_attempt WHERE customer_id = 'c' AND load_id = 'sun'
+                SELECT attempted_at FROM load_attempt WHERE load_id = 'sun'
                 """, (resultSet, rowNumber) -> resultSet.getObject(1, OffsetDateTime.class).toInstant());
         assertThat(stored).isEqualTo(Instant.parse("2026-01-11T23:59:59.999999Z"));
     }
@@ -141,7 +142,7 @@ class LoadProcessingTest {
 
         assertThat(jdbcTemplate.queryForList("""
                 SELECT load_id || ':' || decline_reason FROM load_attempt
-                WHERE accepted = FALSE ORDER BY customer_id
+                WHERE accepted = FALSE ORDER BY id
                 """, String.class)).containsExactly(
                 "daily:DAILY_AMOUNT_EXCEEDED",
                 "count4:DAILY_COUNT_EXCEEDED",
@@ -187,6 +188,21 @@ class LoadProcessingTest {
 
     @Test
     @Timeout(30)
+    void aLoadWaitsUntilItsCustomerIsUnlocked() throws Exception {
+        process("earlier", "c", "$1.00", MONDAY);
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            Future<Boolean> waiting = transactionTemplate.execute(status -> {
+                loadRepository.lockCustomer("c");
+                Future<Boolean> load = executor.submit(() -> accepted("1", "c", "$1.00", MONDAY));
+                assertThatThrownBy(() -> load.get(500, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+                return load;
+            });
+            assertThat(waiting.get()).isTrue();
+        }
+    }
+
+    @Test
+    @Timeout(30)
     void aLockedCustomerDoesNotBlockOthers() throws Exception {
         try (var executor = Executors.newSingleThreadExecutor()) {
             transactionTemplate.executeWithoutResult(status -> {
@@ -197,7 +213,7 @@ class LoadProcessingTest {
         }
     }
 
-    /** Every file in test-data/input, including the one provided with the task. */
+    /** Every file in test-data/input. FileRunnerTest covers the file provided with the task. */
     @ParameterizedTest(name = "{0}")
     @MethodSource("inputFiles")
     void inputFileProducesTheExpectedOutput(String name) throws Exception {
@@ -288,7 +304,7 @@ class LoadProcessingTest {
     }
 
     private Optional<LoadResponse> process(String id, String customer, String amount, String time) {
-        return loadProcessingService.process(new LoadRequest(id, customer, amount, time));
+        return loadProcessingService.process(new LoadRequest(id, customer, amount, time, null));
     }
 
     private boolean accepted(String id, String customer, String amount, String time) {

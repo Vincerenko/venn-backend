@@ -1,5 +1,6 @@
 package ca.venn.velocity.service;
 
+import ca.venn.velocity.config.LoadProperties;
 import ca.venn.velocity.model.LoadKey;
 import ca.venn.velocity.model.LoadRequest;
 import ca.venn.velocity.model.ValidatedLoad;
@@ -9,25 +10,29 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Currency;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class LoadValidatorTest {
+    private static final Currency CAD = Currency.getInstance("CAD");
     private static final String TIME = "2026-01-05T12:00:00Z";
-    private final LoadValidator loadValidator = new LoadValidator();
+    private final LoadValidator loadValidator = new LoadValidator(new LoadProperties(CAD));
 
     @ParameterizedTest
-    @CsvSource({"$0.01, 1", "$123.45, 12345", "$0005.00, 500", "$92233720368547758.07, 9223372036854775807"})
-    void convertsAmountToCents(String amount, long cents) {
-        assertThat(validate("1", "c", amount, TIME).amountCents()).isEqualTo(cents);
+    @CsvSource({"$0.01, 0.01", "$123.45, 123.45", "$0005.00, 5.00",
+            "$999999999999999.99, 999999999999999.99"})
+    void readsTheAmount(String amount, BigDecimal expected) {
+        assertThat(validate("1", "c", amount, TIME).amount()).isEqualTo(expected);
     }
 
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = {"", "$", "123.45", "$123", "$1.5", "$1.001", "$-1.00", "-$1.00", "$1,000.00",
-            "$1e3.00", " $1.00", "$1.00 ", "€1.00", "$٣.٠٠", "$0.00", "$92233720368547758.08"})
+            "$1e3.00", " $1.00", "$1.00 ", "€1.00", "$٣.٠٠", "$0.00", "$1000000000000000.00"})
     void rejectsInvalidAmount(String amount) {
         assertInvalid("1", "c", amount, TIME, "load_amount");
     }
@@ -72,8 +77,24 @@ class LoadValidatorTest {
 
     @Test
     void limitsIdentifierLength() {
-        assertThat(validate("x".repeat(255), "c", "$1.00", TIME).key().loadId()).hasSize(255);
-        assertInvalid("x".repeat(256), "c", "$1.00", TIME, "id");
+        assertThat(validate("x".repeat(64), "c", "$1.00", TIME).key().loadId()).hasSize(64);
+        assertInvalid("x".repeat(65), "c", "$1.00", TIME, "id");
+    }
+
+    @Test
+    void acceptsALoadThatNamesTheConfiguredCurrency() {
+        LoadRequest loadRequest = new LoadRequest("1", "c", "$1.00", TIME, "CAD");
+
+        assertThat(loadValidator.validate(new LoadKey("c", "1"), loadRequest).currency()).isEqualTo(CAD);
+    }
+
+    @Test
+    void acceptsOnlyTheConfiguredCurrency() {
+        assertThat(validate("1", "c", "$1.00", TIME).currency()).isEqualTo(CAD);
+        assertThatThrownBy(() -> loadValidator.validate(new LoadKey("c", "1"),
+                new LoadRequest("1", "c", "$1.00", TIME, "USD")))
+                .isInstanceOf(InvalidLoadException.class)
+                .hasMessage("currency must be CAD");
     }
 
     @Test
@@ -82,7 +103,7 @@ class LoadValidatorTest {
     }
 
     private ValidatedLoad validate(String id, String customer, String amount, String time) {
-        LoadRequest loadRequest = new LoadRequest(id, customer, amount, time);
+        LoadRequest loadRequest = new LoadRequest(id, customer, amount, time, null);
         return loadValidator.validate(loadValidator.validateKey(loadRequest), loadRequest);
     }
 

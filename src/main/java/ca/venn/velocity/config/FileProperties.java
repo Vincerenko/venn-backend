@@ -1,7 +1,6 @@
 package ca.venn.velocity.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.context.annotation.Profile;
 
 /**
  * Where loads are read from and responses are written to.
@@ -9,7 +8,6 @@ import org.springframework.context.annotation.Profile;
  * @param output a file, or "-" for standard output
  */
 @ConfigurationProperties("app")
-@Profile("!api")
 public record FileProperties(String input, String output) {
     private static final String STANDARD_OUTPUT = "-";
 

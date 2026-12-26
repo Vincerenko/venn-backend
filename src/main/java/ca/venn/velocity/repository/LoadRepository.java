@@ -1,17 +1,18 @@
 package ca.venn.velocity.repository;
 
 import ca.venn.velocity.model.Decision;
-import ca.venn.velocity.model.LoadKey;
-import ca.venn.velocity.model.StoredLoad;
 import ca.venn.velocity.model.Usage;
 import ca.venn.velocity.model.ValidatedLoad;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Objects;
+import java.util.Optional;
 
+/** A customerRef is the numeric key of a customer row, not the customer ID from the input. */
 @Repository
 public class LoadRepository {
     private final JdbcTemplate jdbcTemplate;
@@ -21,58 +22,62 @@ public class LoadRepository {
     }
 
     /**
-     * Serializes decisions for one customer until the surrounding transaction ends.
-     * Other customers are not blocked. The row is created on the customer's first load,
-     * because there must be something to lock before any load is stored.
+     * Serializes decisions for one customer until the surrounding transaction ends, and
+     * returns the customerRef. Other customers are not blocked. The row is created on the
+     * customer's first load, because there must be something to lock before any load is stored.
      */
-    public void lockCustomer(String customerId) {
-        jdbcTemplate.update("INSERT INTO customer (customer_id) VALUES (?) ON CONFLICT DO NOTHING", customerId);
-        jdbcTemplate.queryForObject("SELECT customer_id FROM customer WHERE customer_id = ? FOR UPDATE",
-                String.class, customerId);
+    public long lockCustomer(String customerId) {
+        // Select first: an insert uses up a sequence value even if the customer exists.
+        return selectForUpdate(customerId).orElseGet(() -> {
+            jdbcTemplate.update("INSERT INTO customer (customer_id) VALUES (?) ON CONFLICT DO NOTHING", customerId);
+            return selectForUpdate(customerId).orElseThrow();
+        });
     }
 
-    public boolean exists(LoadKey loadKey) {
+    public boolean exists(long customerRef, String loadId) {
         Long matchingLoads = jdbcTemplate.queryForObject("""
-                SELECT COUNT(*) FROM load_attempt WHERE customer_id = ? AND load_id = ?
-                """, Long.class, loadKey.customerId(), loadKey.loadId());
+                SELECT COUNT(*) FROM load_attempt WHERE customer_ref = ? AND load_id = ?
+                """, Long.class, customerRef, loadId);
         return matchingLoads != null && matchingLoads > 0;
     }
 
-    /** The load must exist. */
-    public StoredLoad find(LoadKey loadKey) {
-        return jdbcTemplate.queryForObject("""
-                SELECT amount_cents, attempted_at, accepted
-                FROM load_attempt WHERE customer_id = ? AND load_id = ?
-                """, (resultSet, rowNumber) -> new StoredLoad(
-                        new ValidatedLoad(loadKey, resultSet.getLong("amount_cents"),
-                                resultSet.getObject("attempted_at", OffsetDateTime.class).toInstant()),
-                        resultSet.getBoolean("accepted")),
-                loadKey.customerId(), loadKey.loadId());
-    }
-
     /** Sums accepted loads only. The load's day always falls within its week. */
-    public Usage findUsage(ValidatedLoad load) {
+    public Usage findUsage(long customerRef, ValidatedLoad load) {
+        OffsetDateTime dayStart = startOf(load.loadDay());
+        OffsetDateTime nextDayStart = startOf(load.loadDay().plusDays(1));
+        OffsetDateTime weekStart = startOf(load.weekStart());
+        OffsetDateTime nextWeekStart = startOf(load.weekStart().plusWeeks(1));
         return jdbcTemplate.queryForObject("""
-                SELECT COALESCE(SUM(CASE WHEN load_day = ? THEN amount_cents ELSE 0 END), 0) AS daily_cents,
-                       COALESCE(SUM(CASE WHEN load_day = ? THEN 1 ELSE 0 END), 0) AS daily_count,
-                       COALESCE(SUM(amount_cents), 0) AS weekly_cents
+                SELECT COALESCE(SUM(CASE WHEN attempted_at >= ? AND attempted_at < ?
+                                         THEN amount ELSE 0 END), 0) AS daily_amount,
+                       COALESCE(SUM(CASE WHEN attempted_at >= ? AND attempted_at < ?
+                                         THEN 1 ELSE 0 END), 0) AS daily_count,
+                       COALESCE(SUM(amount), 0) AS weekly_amount
                 FROM load_attempt
-                WHERE customer_id = ? AND week_start = ? AND accepted = TRUE
+                WHERE customer_ref = ? AND attempted_at >= ? AND attempted_at < ? AND accepted = TRUE
                 """, (resultSet, rowNumber) -> new Usage(
-                        resultSet.getLong("daily_cents"),
+                        resultSet.getBigDecimal("daily_amount"),
                         resultSet.getLong("daily_count"),
-                        resultSet.getLong("weekly_cents")),
-                load.loadDay(), load.loadDay(), load.key().customerId(), load.weekStart());
+                        resultSet.getBigDecimal("weekly_amount")),
+                dayStart, nextDayStart, dayStart, nextDayStart, customerRef, weekStart, nextWeekStart);
     }
 
-    public void save(ValidatedLoad load, Decision decision) {
+    public void save(long customerRef, ValidatedLoad load, Decision decision) {
         jdbcTemplate.update("""
-                INSERT INTO load_attempt (customer_id, load_id, amount_cents, attempted_at,
-                                          load_day, week_start, accepted, decline_reason)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, load.key().customerId(), load.key().loadId(), load.amountCents(),
+                INSERT INTO load_attempt (customer_ref, load_id, amount, currency, attempted_at,
+                                          accepted, decline_reason)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, customerRef, load.key().loadId(), load.amount(), load.currency().getCurrencyCode(),
                 load.attemptedAt().atOffset(ZoneOffset.UTC),
-                load.loadDay(), load.weekStart(),
                 decision.accepted(), Objects.toString(decision.declineReason(), null));
+    }
+
+    private Optional<Long> selectForUpdate(String customerId) {
+        return jdbcTemplate.queryForList("SELECT id FROM customer WHERE customer_id = ? FOR UPDATE",
+                Long.class, customerId).stream().findFirst();
+    }
+
+    private static OffsetDateTime startOf(LocalDate day) {
+        return day.atStartOfDay().atOffset(ZoneOffset.UTC);
     }
 }

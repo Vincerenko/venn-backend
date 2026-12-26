@@ -39,10 +39,11 @@ class FileRunnerTest {
 
     @Test
     void repeatedRunsOfTheProvidedFileGiveTheSameCompleteOutput() throws IOException {
-        List<String> expected = Files.readAllLines(Path.of("test-data/expected-output/00-provided.txt"));
+        List<String> expected = Files.readAllLines(
+                Path.of("src/test/resources/test-data/provided/output.txt"));
 
         for (int run = 1; run <= 2; run++) {
-            run("--app.input=test-data/input/00-provided.txt", "--app.output=" + outputFile);
+            run("--app.input=src/test/resources/test-data/provided/input.txt", "--app.output=" + outputFile);
             assertThat(outputFile).as("run %d", run).content().hasLineCount(999);
             assertThat(Files.readAllLines(outputFile)).as("run %d", run).isEqualTo(expected);
         }
@@ -138,6 +139,15 @@ class FileRunnerTest {
                 .hasStackTraceContaining("app.input is required");
         assertExplainedWithoutAStackTrace(console, "app.input is required, for example --app.input=input.txt");
         assertThat(outputFile).doesNotExist();
+    }
+
+    @Test
+    void outputMustNotBeEmpty(CapturedOutput console) throws IOException {
+        Files.write(inputFile, List.of(FIRST));
+
+        assertThatThrownBy(() -> run("--app.input=" + inputFile, "--app.output="))
+                .hasStackTraceContaining("app.output must be a file");
+        assertExplainedWithoutAStackTrace(console, "app.output must be a file, or - for standard output");
     }
 
     @Test

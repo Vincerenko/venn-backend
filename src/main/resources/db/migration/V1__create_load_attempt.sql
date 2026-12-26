@@ -1,19 +1,23 @@
+CREATE SEQUENCE customer_seq;
+CREATE SEQUENCE load_attempt_seq;
+
 -- One row per customer, locked while a load is being decided.
 CREATE TABLE customer (
-    customer_id VARCHAR(255) PRIMARY KEY
+    id          BIGINT DEFAULT nextval('customer_seq') PRIMARY KEY,
+    customer_id VARCHAR(64) NOT NULL UNIQUE
 );
 
 CREATE TABLE load_attempt (
-    customer_id    VARCHAR(255) NOT NULL REFERENCES customer (customer_id),
-    load_id        VARCHAR(255) NOT NULL,
-    amount_cents   BIGINT NOT NULL CHECK (amount_cents > 0),
+    id             BIGINT DEFAULT nextval('load_attempt_seq') PRIMARY KEY,
+    customer_ref   BIGINT NOT NULL REFERENCES customer (id),
+    load_id        VARCHAR(64) NOT NULL,
+    amount         DECIMAL(19, 4) NOT NULL CHECK (amount > 0),
+    currency       CHAR(3) NOT NULL,
     attempted_at   TIMESTAMP WITH TIME ZONE NOT NULL,
-    load_day       DATE NOT NULL,
-    week_start     DATE NOT NULL,
     accepted       BOOLEAN NOT NULL,
     decline_reason VARCHAR(50),
-    PRIMARY KEY (customer_id, load_id),
+    UNIQUE (customer_ref, load_id),
     CHECK (accepted = (decline_reason IS NULL))
 );
 
-CREATE INDEX idx_load_attempt_week ON load_attempt (customer_id, week_start);
+CREATE INDEX idx_load_attempt_time ON load_attempt (customer_ref, attempted_at);

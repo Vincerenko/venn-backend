@@ -36,7 +36,7 @@ public class FundLoadRepository {
 
     public boolean exists(long customerRowId, String loadId) {
         Long matchingLoads = jdbcTemplate.queryForObject("""
-                SELECT COUNT(*) FROM load_attempt WHERE customer_ref = ? AND load_id = ?
+                SELECT COUNT(*) FROM load_attempt WHERE customer_row_id = ? AND load_id = ?
                 """, Long.class, customerRowId, loadId);
         return matchingLoads != null && matchingLoads > 0;
     }
@@ -54,7 +54,7 @@ public class FundLoadRepository {
                                          THEN 1 ELSE 0 END), 0) AS daily_count,
                        COALESCE(SUM(amount), 0) AS weekly_amount
                 FROM load_attempt
-                WHERE customer_ref = ? AND attempted_at >= ? AND attempted_at < ? AND accepted = TRUE
+                WHERE customer_row_id = ? AND attempted_at >= ? AND attempted_at < ? AND accepted = TRUE
                 """, (resultSet, rowNumber) -> new Usage(
                         resultSet.getBigDecimal("daily_amount"),
                         resultSet.getLong("daily_count"),
@@ -64,7 +64,7 @@ public class FundLoadRepository {
 
     public void save(long customerRowId, ValidatedFundLoadAttempt load, LimitCheckResult decision) {
         jdbcTemplate.update("""
-                INSERT INTO load_attempt (customer_ref, load_id, amount, currency, attempted_at,
+                INSERT INTO load_attempt (customer_row_id, load_id, amount, currency, attempted_at,
                                           accepted, decline_reason)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
                 """, customerRowId, load.key().loadId(), load.amount(), load.currency().getCurrencyCode(),

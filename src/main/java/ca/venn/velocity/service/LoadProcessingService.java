@@ -34,30 +34,29 @@ public class LoadProcessingService {
     public Optional<LoadResponse> process(LoadRequest loadRequest) {
         // The key comes first: a duplicate is ignored even if its other fields are invalid.
         LoadKey loadKey = loadValidator.validateKey(loadRequest);
-        long customerRef = loadRepository.lockCustomer(loadKey.customerId());
-        if (loadRepository.exists(customerRef, loadKey.loadId())) {
+        long customerRowId = loadRepository.lockCustomer(loadKey.customerId());
+        if (loadRepository.exists(customerRowId, loadKey.loadId())) {
             log.info("Duplicate load ignored: customer_id={}, id={}", loadKey.customerId(), loadKey.loadId());
             return Optional.empty();
         }
-        Decision decision = decide(customerRef, loadValidator.validate(loadKey, loadRequest));
+        Decision decision = decide(customerRowId, loadValidator.validate(loadKey, loadRequest));
         return Optional.of(new LoadResponse(loadKey.loadId(), loadKey.customerId(), decision.accepted()));
     }
 
-    private Decision decide(long customerRef, ValidatedLoad validatedLoad) {
-        Usage currentUsage = loadRepository.findUsage(customerRef, validatedLoad);
+    private Decision decide(long customerRowId, ValidatedLoad validatedLoad) {
+        Usage currentUsage = loadRepository.findUsage(customerRowId, validatedLoad);
         Decision decision = velocityLimits.decide(validatedLoad.amount(), currentUsage);
-        loadRepository.save(customerRef, validatedLoad, decision);
+        loadRepository.save(customerRowId, validatedLoad, decision);
         if (!decision.accepted()) {
             logDecline(validatedLoad, currentUsage, decision);
         }
         return decision;
     }
 
-    private static void logDecline(ValidatedLoad validatedLoad, Usage currentUsage, Decision decision) {
+    private static void logDecline(ValidatedLoad load, Usage usage, Decision decision) {
         log.info("Load declined: customer_id={}, id={}, reason={}, amount={}, "
                         + "daily_amount={}, daily_count={}, weekly_amount={}",
-                validatedLoad.key().customerId(), validatedLoad.key().loadId(), decision.declineReason(),
-                validatedLoad.amount(), currentUsage.dailyAmount(), currentUsage.dailyCount(),
-                currentUsage.weeklyAmount());
+                load.key().customerId(), load.key().loadId(), decision.declineReason(),
+                load.amount(), usage.dailyAmount(), usage.dailyCount(), usage.weeklyAmount());
     }
 }

@@ -12,7 +12,7 @@ import java.time.ZoneOffset;
 import java.util.Objects;
 import java.util.Optional;
 
-/** A customerRef is the numeric key of a customer row, not the customer ID from the input. */
+/** A customerRowId is the numeric key of a customer row, not the customer ID from the input. */
 @Repository
 public class LoadRepository {
     private final JdbcTemplate jdbcTemplate;
@@ -23,7 +23,7 @@ public class LoadRepository {
 
     /**
      * Serializes decisions for one customer until the surrounding transaction ends, and
-     * returns the customerRef. Other customers are not blocked. The row is created on the
+     * returns the customerRowId. Other customers are not blocked. The row is created on the
      * customer's first load, because there must be something to lock before any load is stored.
      */
     public long lockCustomer(String customerId) {
@@ -34,15 +34,15 @@ public class LoadRepository {
         });
     }
 
-    public boolean exists(long customerRef, String loadId) {
+    public boolean exists(long customerRowId, String loadId) {
         Long matchingLoads = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM load_attempt WHERE customer_ref = ? AND load_id = ?
-                """, Long.class, customerRef, loadId);
+                """, Long.class, customerRowId, loadId);
         return matchingLoads != null && matchingLoads > 0;
     }
 
     /** Sums accepted loads only. The load's day always falls within its week. */
-    public Usage findUsage(long customerRef, ValidatedLoad load) {
+    public Usage findUsage(long customerRowId, ValidatedLoad load) {
         OffsetDateTime dayStart = startOf(load.loadDay());
         OffsetDateTime nextDayStart = startOf(load.loadDay().plusDays(1));
         OffsetDateTime weekStart = startOf(load.weekStart());
@@ -59,15 +59,15 @@ public class LoadRepository {
                         resultSet.getBigDecimal("daily_amount"),
                         resultSet.getLong("daily_count"),
                         resultSet.getBigDecimal("weekly_amount")),
-                dayStart, nextDayStart, dayStart, nextDayStart, customerRef, weekStart, nextWeekStart);
+                dayStart, nextDayStart, dayStart, nextDayStart, customerRowId, weekStart, nextWeekStart);
     }
 
-    public void save(long customerRef, ValidatedLoad load, Decision decision) {
+    public void save(long customerRowId, ValidatedLoad load, Decision decision) {
         jdbcTemplate.update("""
                 INSERT INTO load_attempt (customer_ref, load_id, amount, currency, attempted_at,
                                           accepted, decline_reason)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
-                """, customerRef, load.key().loadId(), load.amount(), load.currency().getCurrencyCode(),
+                """, customerRowId, load.key().loadId(), load.amount(), load.currency().getCurrencyCode(),
                 load.attemptedAt().atOffset(ZoneOffset.UTC),
                 decision.accepted(), Objects.toString(decision.declineReason(), null));
     }

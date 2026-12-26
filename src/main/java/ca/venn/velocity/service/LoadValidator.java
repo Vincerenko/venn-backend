@@ -4,7 +4,6 @@ import ca.venn.velocity.config.LoadProperties;
 import ca.venn.velocity.model.LoadKey;
 import ca.venn.velocity.model.LoadRequest;
 import ca.venn.velocity.model.ValidatedLoad;
-import ca.venn.velocity.util.UnicodeText;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
@@ -17,6 +16,8 @@ import java.util.regex.Pattern;
 @Component
 public class LoadValidator {
     private static final int MAX_ID_LENGTH = 64;
+    // No control characters (line breaks would corrupt the logs) and no broken Unicode.
+    private static final Pattern ID_FORMAT = Pattern.compile("[^\\p{Cc}\\p{Cs}]+");
     // DECIMAL(19, 4) keeps this many digits before the decimal point.
     private static final int MAX_WHOLE_DIGITS = 15;
     private static final Pattern AMOUNT_FORMAT = Pattern.compile("\\$[0-9]+\\.[0-9]{2}");
@@ -47,9 +48,7 @@ public class LoadValidator {
     private static void requireId(String id, String fieldName) {
         require(id != null && !id.isBlank() && id.length() <= MAX_ID_LENGTH,
                 fieldName + " must contain 1 to " + MAX_ID_LENGTH + " characters");
-        // Line breaks would corrupt the logs, and an unpaired surrogate cannot be
-        // written to the output as UTF-8.
-        require(id.chars().noneMatch(Character::isISOControl) && !UnicodeText.hasUnpairedSurrogate(id),
+        require(ID_FORMAT.matcher(id).matches(),
                 fieldName + " must not contain control or broken characters");
     }
 
